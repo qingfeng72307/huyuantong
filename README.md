@@ -31,14 +31,41 @@
 - RemoteViews 卡片式小组件（RemoteViews 兼容性适配）
 - R8 混淆（keep JS 桥 + kotlinx.serialization），release 包 2.4 MB
 
-## 构建
+## 构建和测试
 
-```
-JDK 17 · Android SDK 34 · Gradle 8.7
+在 Android Studio 中打开**仓库根目录**，命令行也从这里运行。根目录的 `app/` 是当前应用，`hzu-campus/` 是旧工程副本。
 
-1. Android Studio 打开工程（local.properties 会自动生成）
-2. ./gradlew assembleRelease   （或 assembleDebug）
+1. 准备 JDK 17。使用 Android Studio 时，将 Gradle JDK 设为 17。使用命令行时，将 `JAVA_HOME` 设为 JDK 17 的安装目录。
+2. 通过 Android Studio 的 SDK Manager 安装 **Android SDK Platform 34** 和 **Android SDK Build-Tools 34.0.0**。如果使用 Android SDK 命令行工具，将 `platforms;android-34` 和 `build-tools;34.0.0` 分别写入 `sdk-packages.txt` 的两行，再运行 `sdkmanager --package_file=sdk-packages.txt`。
+3. Android Studio 会在根目录生成 `local.properties`。只用命令行时，设置 `ANDROID_HOME` 指向 SDK，或在根目录的 `local.properties` 中设置 `sdk.dir`（Windows 路径可用正斜杠，例如 `sdk.dir=C:/Android/Sdk`）。
+
+仓库自带 Gradle Wrapper，无需另外安装 Gradle。首次运行需要联网下载 Gradle 8.7 和构建依赖。
+
+**Windows PowerShell**
+
+```powershell
+.\gradlew.bat --version
+.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest --tests "com.hzu.campus.WeekParserTest" --tests "com.hzu.campus.RealDataTest" --tests "com.hzu.campus.QzClientTest"
 ```
+
+**Linux / macOS**
+
+```sh
+./gradlew --version
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest --tests "com.hzu.campus.WeekParserTest" --tests "com.hzu.campus.RealDataTest" --tests "com.hzu.campus.QzClientTest"
+```
+
+Debug APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。以上三个测试类不使用校园网或真实账号。依赖已缓存时，可为测试命令添加 `--offline`。
+
+如果需要本地 Release 产物，可以将构建任务改为 `:app:assembleRelease`。当前 Release 使用本机的 debug 签名，自建 APK 不能作为官方签名包发布，签名不同也无法覆盖安装已有版本。
+
+常见问题：
+
+- **Java 版本错误**：运行 Wrapper 的 `--version` 检查 JVM。根据使用的入口调整 Android Studio 的 Gradle JDK 或终端的 `JAVA_HOME`。
+- **找不到 SDK 或 SDK 组件**：检查 `ANDROID_HOME`、`local.properties` 和 SDK Manager 中的已安装组件。在同一 SDK 环境中运行 `sdkmanager --licenses` 并按提示接受许可。
+- **Gradle 或依赖下载失败**：检查能否访问 Gradle 分发站和项目的 Maven 仓库。需要代理时，在用户目录的 `.gradle/gradle.properties` 设置 `systemProp.https.proxyHost` 和 `systemProp.https.proxyPort`。在国内网络环境下，可临时将 `gradle/wrapper/gradle-wrapper.properties` 中的下载地址改为 `distributionUrl=https\://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip`。保留官方 `distributionSha256Sum`，校验失败时请检查镜像或切回官方地址。
 
 ## 免责声明
 
