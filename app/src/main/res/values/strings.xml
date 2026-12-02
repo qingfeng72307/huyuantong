@@ -11,4 +11,8 @@
     <string name="shortcut_me">我的</string>
     <string name="shortcut_me_long">账号与设置</string>
     <string name="widget_next_desc">显示下一节课的名称和时间</string>
+    <string name="widget_info_label">湖院通信息卡</string>
+    <string name="widget_info_choose">选择内容</string>
+    <string name="widget_info_settings">设置</string>
+    <string name="widget_info_desc">选择下节课、宿舍水电或趣智钱包，可添加多张独立卡片</string>
 </resources>

@@ -35,6 +35,33 @@ class UiBridge(private val ctx: Context, private val web: WebView) {
         scope.launch {
             try {
                 when (path) {
+                    "/notificationSettings" -> {
+                        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+                            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                            ctx is android.app.Activity &&
+                            !com.hzu.campus.data.CredStore.raw.getBoolean("notification_permission_asked", false)) {
+                            com.hzu.campus.data.CredStore.raw.edit().putBoolean("notification_permission_asked", true).apply()
+                            ctx.requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2001)
+                        } else {
+                            val intent = if (android.os.Build.VERSION.SDK_INT >= 26) {
+                                val appAllowed = androidx.core.app.NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+                                Intent(if (appAllowed) android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
+                                    else android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, com.hzu.campus.ui.ClassReminder.CHANNEL_ID)
+                            } else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + ctx.packageName))
+                            ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        ok(cb, "{}")
+                    }
+                    "/exactAlarmSettings" -> {
+                        if (android.os.Build.VERSION.SDK_INT >= 31) {
+                            ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                                android.net.Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }
+                        ok(cb, "{}")
+                    }
                     "/sites" -> ok(cb, sitesJson())
                     "/netStatus" -> {
                         val r = java.util.concurrent.CompletableFuture<CampusNetwork.Result>()
@@ -82,11 +109,6 @@ class UiBridge(private val ctx: Context, private val web: WebView) {
                         val miui = brand.contains("xiaomi", true) || brand.contains("redmi", true) ||
                                 brand.contains("mi", true) && manu.contains("xiaomi", true)
                         ok(cb, """{"miui":$miui,"brand":"$brand"}""")
-                    }
-                    "/pinWidget" -> {
-                        val r = com.hzu.campus.ui.WidgetInstaller.requestPin(ctx)
-                        com.hzu.campus.ui.WidgetInstaller.toastResult(ctx, r)
-                        ok(cb, """{"result":"$r"}""")
                     }
                     "/openWechat" -> {
                         // 微信小程序无法从外部深链：拉起微信主界面（会话列表），

@@ -33,16 +33,17 @@ object NextClass {
 
     /** 找今天下一节课（含正在上的），找不到返回 null */
     fun find(cacheJson: String?, termStart: String?): Next? {
-        if (cacheJson.isNullOrBlank()) return null
-        val cal = Calendar.getInstance()
+        if (!CredStore.termConfirmed) return null
+        val cal = TermCalendar.calendar()
         val dow = when (cal.get(Calendar.DAY_OF_WEEK)) {
             Calendar.SUNDAY -> 7
             else -> cal.get(Calendar.DAY_OF_WEEK) - 1
         }
         val week = currentWeekOf(termStart)
+        if (week !in 1..CredStore.termWeeks) return null
         val nowMin = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
 
-        val slots = TimetableCache.slotsForDay(dow, week)
+        val slots = CourseData.parse(cacheJson).filter { it.weekday == dow && week in it.weeks }
         var best: Next? = null
         for (s in slots) {
             val startIdx = s.start - 1
@@ -50,25 +51,14 @@ object NextClass {
             val startMin = PERIOD_START_MIN[startIdx]
             // 正在上的也算（还剩多久下课）；已经过了结束时间的跳过
             val endIdx = (s.end - 1).coerceIn(0, PERIOD_END_MIN.size - 1)
-            if (nowMin > PERIOD_END_MIN[endIdx]) continue
+            if (nowMin >= PERIOD_END_MIN[endIdx]) continue
             val until = startMin - nowMin
-            if (best == null || startMin < best!!.startMinOfDay) {
+            if (best == null || startMin < best.startMinOfDay) {
                 best = Next(s.courseName, s.classroom, startMin, until, s.start)
             }
         }
         return best
     }
 
-    fun currentWeekOf(termStart: String?): Int {
-        if (termStart.isNullOrBlank()) return 1
-        return try {
-            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA)
-            val start = fmt.parse(termStart) ?: return 1
-            val now = Calendar.getInstance()
-            now.set(Calendar.HOUR_OF_DAY, 0); now.set(Calendar.MINUTE, 0)
-            now.set(Calendar.SECOND, 0); now.set(Calendar.MILLISECOND, 0)
-            val diff = (now.timeInMillis - start.time) / 86400000L
-            (diff / 7).toInt() + 1
-        } catch (_: Exception) { 1 }
-    }
+    fun currentWeekOf(termStart: String?): Int = TermCalendar.week(termStart)
 }
