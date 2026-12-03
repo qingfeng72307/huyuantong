@@ -48,10 +48,19 @@ object CredStore {
         get() = prefs.getString("term_key", null)
         set(v) = prefs.edit().putString("term_key", v).apply()
 
-    /** 学期第一周的周一。为空时由首次同步自动写入 */
+    /** 学期第一周的周一，由用户确认，不能从同步日期推断 */
     var termStart: String?
         get() = prefs.getString("term_start", null)
         set(v) = prefs.edit().putString("term_start", v).apply()
+
+    var termConfirmed: Boolean
+        get() = prefs.getBoolean("term_confirmed", false)
+        set(v) = prefs.edit().putBoolean("term_confirmed", v).apply()
+
+    /** Separate from official data; kept locally when unbinding, like the existing editor. */
+    var customCourses: String?
+        get() = prefs.getString("custom_courses_v2", null)
+        set(v) = prefs.edit().putString("custom_courses_v2", v).apply()
 
     /** 总周数：由课表里出现的最大周次自动推出，不写死 20 */
     var termWeeks: Int
@@ -201,6 +210,10 @@ object CredStore {
     val syncLastAt: Long get() = _syncLastAt
     fun markSynced() { _syncLastAt = System.currentTimeMillis() }
 
+    var reminderEnabled: Boolean
+        get() = prefs.getBoolean("reminder_enabled", true)
+        set(v) = prefs.edit().putBoolean("reminder_enabled", v).apply()
+
     /** 上课提醒提前分钟数：5/10/15/20/30，默认 10 */
     var reminderLeadMin: Int
         get() = prefs.getInt("reminder_lead_min", 10)
@@ -215,7 +228,7 @@ object CredStore {
         val keepPrefixes = listOf("cx_", "qz_", "yxy_", "ujing_")
         val edit = prefs.edit()
         for (k in keys) {
-            if (keepPrefixes.any { k.startsWith(it) }) continue
+            if (k == "custom_courses_v2" || keepPrefixes.any { k.startsWith(it) }) continue
             edit.remove(k)
         }
         edit.apply()

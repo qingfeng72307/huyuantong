@@ -42,21 +42,7 @@ object WebLoginLauncher {
             try {
                 val cookie = CredStore.zfCookie
                 if (!cookie.isNullOrBlank()) {
-                    // 激活逻辑内联（webloginActivate 需要 Bridge 实例的 web 引用，这里独立实现）：
-                    // cookie 灌进 ZfClient 单例 → 拉课表验证 → 回填学号 → 写缓存
-                    val zf = com.hzu.campus.net.Bridge.instance
-                    zf.setCookie(cookie)
-                    val tt = zf.fetchTimetable(
-                        java.util.Calendar.getInstance().let { c ->
-                            val y = c.get(java.util.Calendar.YEAR)
-                            if (c.get(java.util.Calendar.MONTH) + 1 >= 8) y.toString() else (y - 1).toString()
-                        },
-                        if (java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1 >= 8 ||
-                            java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1 <= 1) "3" else "12"
-                    )
-                    if (CredStore.username.isNullOrBlank() && tt.student.xh.isNotBlank()) {
-                        CredStore.username = tt.student.xh
-                    }
+                    com.hzu.campus.net.TimetableSync.activateCookie(cookie)
                     postToast(ctx, "网页登录绑定成功，正在同步…")
                 }
             } catch (e: Exception) {

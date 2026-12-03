@@ -117,12 +117,21 @@ class MainActivity : AppCompatActivity() {
         }
         handleNewIntent(intent)
 
-        // Android 13+ 通知权限：启动时申请一次（上课提醒需要）
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 2001)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        kotlin.concurrent.thread(name = "reminder-resume") {
+            runCatching { ReminderScheduler.dataChanged(applicationContext) }
+        }
+        if (::web.isInitialized) web.evaluateJavascript("window.__reminderResume && window.__reminderResume()", null)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2001) {
+            kotlin.concurrent.thread { runCatching { ReminderScheduler.dataChanged(applicationContext) } }
+            web.evaluateJavascript("window.__reminderResume && window.__reminderResume()", null)
         }
     }
 

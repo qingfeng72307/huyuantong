@@ -31,14 +31,66 @@
 - RemoteViews 卡片式小组件（RemoteViews 兼容性适配）
 - R8 混淆（keep JS 桥 + kotlinx.serialization），release 包 2.4 MB
 
-## 构建
+## 构建和测试
 
-```
-JDK 17 · Android SDK 34 · Gradle 8.7
+在 Android Studio 中打开**仓库根目录**，命令行也从这里运行。根目录的 `app/` 是当前应用，`hzu-campus/` 是旧工程副本。
 
-1. Android Studio 打开工程（local.properties 会自动生成）
-2. ./gradlew assembleRelease   （或 assembleDebug）
+1. 准备 JDK 17。使用 Android Studio 时，将 Gradle JDK 设为 17。使用命令行时，将 `JAVA_HOME` 设为 JDK 17 的安装目录。
+2. 通过 Android Studio 的 SDK Manager 安装 **Android SDK Platform 34** 和 **Android SDK Build-Tools 34.0.0**。如果使用 Android SDK 命令行工具，将 `platforms;android-34` 和 `build-tools;34.0.0` 分别写入 `sdk-packages.txt` 的两行，再运行 `sdkmanager --package_file=sdk-packages.txt`。
+3. Android Studio 会在根目录生成 `local.properties`。只用命令行时，设置 `ANDROID_HOME` 指向 SDK，或在根目录的 `local.properties` 中设置 `sdk.dir`（Windows 路径可用正斜杠，例如 `sdk.dir=C:/Android/Sdk`）。
+
+仓库自带 Gradle Wrapper，无需另外安装 Gradle。首次运行需要联网下载 Gradle 8.7 和构建依赖。
+
+**Windows PowerShell**
+
+```powershell
+.\gradlew.bat --version
+.\gradlew.bat :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest --tests "com.hzu.campus.WeekParserTest" --tests "com.hzu.campus.RealDataTest" --tests "com.hzu.campus.QzClientTest" --tests "com.hzu.campus.ReminderPolicyTest" --tests "com.hzu.campus.TimetableDataTest" --tests "com.hzu.campus.ReminderPlanTest" --tests "com.hzu.campus.SyncPolicyTest" --tests "com.hzu.campus.InfoCardDataTest"
 ```
+
+**Linux / macOS**
+
+```sh
+./gradlew --version
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest --tests "com.hzu.campus.WeekParserTest" --tests "com.hzu.campus.RealDataTest" --tests "com.hzu.campus.QzClientTest" --tests "com.hzu.campus.ReminderPolicyTest" --tests "com.hzu.campus.TimetableDataTest" --tests "com.hzu.campus.ReminderPlanTest" --tests "com.hzu.campus.SyncPolicyTest" --tests "com.hzu.campus.InfoCardDataTest"
+```
+
+Debug APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。以上八个测试类不使用校园网或真实账号。依赖已缓存时，可为测试命令添加 `--offline`。
+
+如果需要本地 Release 产物，可以将构建任务改为 `:app:assembleRelease`。当前 Release 使用本机的 debug 签名，自建 APK 不能作为官方签名包发布，签名不同也无法覆盖安装已有版本。
+
+常见问题：
+
+- **Java 版本错误**：运行 Wrapper 的 `--version` 检查 JVM。根据使用的入口调整 Android Studio 的 Gradle JDK 或终端的 `JAVA_HOME`。
+- **找不到 SDK 或 SDK 组件**：检查 `ANDROID_HOME`、`local.properties` 和 SDK Manager 中的已安装组件。在同一 SDK 环境中运行 `sdkmanager --licenses` 并按提示接受许可。
+- **Gradle 或依赖下载失败**：检查能否访问 Gradle 分发站和项目的 Maven 仓库。需要代理时，在用户目录的 `.gradle/gradle.properties` 设置 `systemProp.https.proxyHost` 和 `systemProp.https.proxyPort`。在国内网络环境下，可临时将 `gradle/wrapper/gradle-wrapper.properties` 中的下载地址改为 `distributionUrl=https\://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip`。保留官方 `distributionSha256Sum`，校验失败时请检查镜像或切回官方地址。
+
+## 桌面信息卡
+
+在「我的 → 桌面小部件」中添加「信息卡」，添加后点击卡片上的「设置」，选择下节课、易校园水电或趣智钱包。也可长按桌面空白处，从小部件列表添加「湖院通信息卡」。可以添加多张，每张独立选择内容，长按卡片可移动或调整大小，实际尺寸取决于手机桌面。
+
+水电和钱包卡展示应用最近一次成功查询的结果。首次使用请在服务页刷新一次，卡片会显示更新时间；水电卡跟随应用当前选择的寝室。切换账号、会话或寝室后，需要重新查询对应数据。卡片不会把缺失余额显示为零。下节课需要先确认学期设置，点击卡片可打开课表，余额卡点击进入服务页。
+
+开发验证包含 `InfoCardDataTest`。设备验收时应添加三张不同内容的卡片，逐张修改配置、取消修改、删除其中一张、横竖缩放并重启设备，确认其余卡片配置保留；再检查账号解绑和寝室切换后旧余额隐藏。桌面添加、布局与重启恢复仍需真机确认。
+
+## 上课提醒与同步
+
+在「我的 → 学期设置」中确认开学第一周的日期（自动对齐到周一）和总周数，再到「消息设置」开启上课提醒。首次升级及换学期后需要重新确认，不能把同步日期当作开学日期。课程时间按北京时间计算。
+
+消息设置显示通知权限/渠道状态、精确提醒权限、下次计划提醒时间，以及课表最后同步成功时间和最近失败原因；可发送测试通知或立即同步课表。Android 12 及以上未允许精确提醒时采用可能延迟的调度，超过上课时间不会补发。设备关机、强制停止或厂商省电限制仍可能影响送达。
+
+提醒和桌面组件读取同一份本地课程数据。后台同步只更新教务课表，保留手动课程；添加、修改、删除手动课程和调整提醒设置会重新安排提醒。解绑会取消课程提醒，手动课程仍保留，重新绑定后需要确认学期。仅成功获取教务课表会更新同步时间；失败时保留上一次缓存。
+
+前端桥接回归测试使用 Node.js 22，无需安装 npm 依赖：
+
+```sh
+node --check app/src/main/assets/web/app.js
+node --test scripts/reminder-ui.test.cjs
+```
+
+开发与设备验收说明见 [提醒与同步验证](docs/reminder-validation.md)。
 
 ## 免责声明
 

@@ -8,27 +8,11 @@ import android.os.Bundle
 import android.widget.Toast
 import com.hzu.campus.R
 
-/**
- * 「在桌面创建课表部件」按钮的桥接实现。
- *
- * 兼容性说明（实测反馈）：
- *   - 原生/Pixel launcher：requestPinAppWidget 正常弹窗 ✅
- *   - 小米 MIUI：requestPinAppWidget 大多静默失败 ❌（系统限制）
- *     → 检测到 MIUI 直接走引导 Toast，给出精确路径
- *   - 华为/OPPO 等其他 ROM：多数支持 pin 请求
- */
+/** Compatibility helper for pinning the existing timetable widget. */
 object WidgetInstaller {
 
     fun requestPin(ctx: Context): String {
-        // MIUI 直接引导（requestPinAppWidget 在小米上基本无效）
-        val isMiui = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
-                Build.BRAND.equals("Xiaomi", ignoreCase = true) ||
-                Build.BRAND.equals("Redmi", ignoreCase = true) ||
-                !Build.BRAND.isNullOrBlank() && Build.BRAND.contains("mi", ignoreCase = true) &&
-                Build.MANUFACTURER.contains("Xiaomi", ignoreCase = true)
-
-        if (isMiui) return "miui"
-
+        if (Build.VERSION.SDK_INT < 26) return "unsupported"
         val mgr = ctx.getSystemService(Context.APPWIDGET_SERVICE) as? AppWidgetManager
             ?: return "unsupported"
         if (!mgr.isRequestPinAppWidgetSupported) return "unsupported"

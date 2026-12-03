@@ -1,0 +1,100 @@
+name: Android build
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  debug:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      - name: Verify WebView reminder logic
+        run: node --test scripts/reminder-ui.test.cjs
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Prepare Android SDK packages
+        shell: pwsh
+        run: |
+          $sdk = $env:ANDROID_HOME
+          $platform = Join-Path $sdk 'platforms/android-34/android.jar'
+          $buildTools = Join-Path $sdk 'build-tools/34.0.0/source.properties'
+          if ((Test-Path $platform) -and (Test-Path $buildTools)) { exit 0 }
+
+          # A package file keeps semicolons out of sdkmanager.bat arguments.
+          $packages = Join-Path $env:RUNNER_TEMP 'android-sdk-packages.txt'
+          @('platforms;android-34', 'build-tools;34.0.0') | Set-Content -Encoding ascii $packages
+          sdkmanager "--sdk_root=$sdk" "--package_file=$packages"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (!(Test-Path $platform) -or !(Test-Path $buildTools)) {
+            throw 'Android SDK Platform 34 or Build Tools 34.0.0 is missing.'
+          }
+
+      - name: Build Debug APK and run unit tests
+        shell: pwsh
+        run: |
+          $wrapper = if ($IsWindows) { '.\gradlew.bat' } else { './gradlew' }
+          & $wrapper --no-daemon :app:assembleDebug :app:testDebugUnitTest `
+            --tests 'com.hzu.campus.WeekParserTest' `
+            --tests 'com.hzu.campus.RealDataTest' `
+            --tests 'com.hzu.campus.QzClientTest' `
+            --tests 'com.hzu.campus.ReminderPolicyTest' `
+            --tests 'com.hzu.campus.TimetableDataTest' `
+            --tests 'com.hzu.campus.ReminderPlanTest' `
+            --tests 'com.hzu.campus.SyncPolicyTest' `
+            --tests 'com.hzu.campus.InfoCardDataTest'
+
+      # Dependencies are already resolved above, so the suite must also pass
+      # without network access. --rerun forces a real execution instead of
+      # replaying a cached test result.
+      - name: Verify unit tests run offline
+        shell: pwsh
+        run: |
+          $wrapper = if ($IsWindows) { '.\gradlew.bat' } else { './gradlew' }
+          & $wrapper --no-daemon --offline :app:testDebugUnitTest --rerun `
+            --tests 'com.hzu.campus.WeekParserTest' `
+            --tests 'com.hzu.campus.RealDataTest' `
+            --tests 'com.hzu.campus.QzClientTest' `
+            --tests 'com.hzu.campus.ReminderPolicyTest' `
+            --tests 'com.hzu.campus.TimetableDataTest' `
+            --tests 'com.hzu.campus.ReminderPlanTest' `
+            --tests 'com.hzu.campus.SyncPolicyTest' `
+            --tests 'com.hzu.campus.InfoCardDataTest'
+
+      - name: Upload unit test reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-tests-${{ matrix.os }}
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/TEST-*.xml
+          if-no-files-found: warn

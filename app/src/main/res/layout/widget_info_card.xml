@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="8dp" android:background="@drawable/widget_bg">
+    <LinearLayout android:id="@+id/info_content" android:layout_width="match_parent"
+        android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/info_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="@string/widget_info_label" android:textSize="12sp" android:textColor="#5A6B85" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/info_value" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:text="@string/widget_info_choose" android:textSize="18sp" android:textStyle="bold"
+            android:textColor="#0E1522" android:maxLines="2" android:ellipsize="end" />
+        <TextView android:id="@+id/info_detail" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:textSize="12sp" android:textColor="#5A6B85" android:maxLines="2" android:ellipsize="end" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical">
+        <TextView android:id="@+id/info_updated" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:textSize="11sp" android:textColor="#5A6B85" android:maxLines="1" android:ellipsize="end" />
+        <TextView android:id="@+id/info_configure" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:gravity="center" android:minWidth="48dp" android:text="@string/widget_info_settings" android:textSize="12sp" android:textColor="#2454A0" />
+    </LinearLayout>
+</LinearLayout>

@@ -33,16 +33,16 @@ class NextClassWidget : AppWidgetProvider() {
             val v = RemoteViews(ctx.packageName, R.layout.widget_next)
             try {
                 val next = try {
-                    NextClass.find(CredStore.timetableCache, CredStore.termStart)
+                    NextClass.find(com.hzu.campus.data.TimetableCache.combined(), CredStore.termStart)
                 } catch (_: Throwable) { null }
 
                 if (next == null) {
-                    v.setTextViewText(R.id.w2_head, "今天没有课了")
+                    v.setTextViewText(R.id.w2_head, if (CredStore.termConfirmed) "今天没有课了" else "请先确认学期设置")
                     v.setTextViewText(R.id.w2_name, "—")
                     v.setTextViewText(R.id.w2_time, "")
                 } else {
                     v.setTextViewText(R.id.w2_head,
-                        if (next.minutesUntil == 0) "正在上课"
+                        if (next.minutesUntil <= 0) "正在上课"
                         else "下节课 · " + next.minutesUntil + " 分钟后")
                     v.setTextViewText(R.id.w2_name, next.courseName)
                     val hhmm = String.format(

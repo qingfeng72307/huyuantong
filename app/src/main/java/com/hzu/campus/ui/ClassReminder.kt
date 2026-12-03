@@ -12,56 +12,102 @@ import androidx.core.app.NotificationManagerCompat
 import com.hzu.campus.R
 import com.hzu.campus.data.CredStore
 import com.hzu.campus.data.NextClass
+import com.hzu.campus.data.TimetableCache
+import com.hzu.campus.data.ReminderPolicy
+import com.hzu.campus.data.DeliveryGate
+import java.util.Calendar
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/**
- * 上课提醒：下一节课开始前 10 分钟发通知。
- *
- * 由 ClassAlarmWorker 每分钟被 WorkManager 唤醒检查（近实时、低功耗）。
- * 发过的课用日期+课程标记去重，绝不重复打扰。
- */
+/** Local course reminders. Successful deliveries are deduplicated per course and date. */
 object ClassReminder {
 
     const val CHANNEL_ID = "class_reminder"
 
+    private val deliveryGate = DeliveryGate()
+
     fun ensureChannel(ctx: Context) {
+        if (android.os.Build.VERSION.SDK_INT < 26) return
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = NotificationChannel(
             CHANNEL_ID, "上课提醒", NotificationManager.IMPORTANCE_HIGH
         )
-        ch.description = "每节课开始前 10 分钟提醒"
+        ch.description = "按设置的提前时间提醒上课"
         nm.createNotificationChannel(ch)
     }
 
-    fun hasPermission(ctx: Context): Boolean =
-        if (android.os.Build.VERSION.SDK_INT >= 33) {
-            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-                    PackageManager.PERMISSION_GRANTED
-        } else {
-            NotificationManagerCompat.from(ctx).areNotificationsEnabled()
+    fun hasPermission(ctx: Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(CHANNEL_ID)?.importance == NotificationManager.IMPORTANCE_NONE) return false
         }
+        return true
+    }
 
-    /** 检查并发通知。返回是否发了。 */
-    fun checkAndNotify(ctx: Context): Boolean {
+    fun cancelCourseNotifications(ctx: Context) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.activeNotifications.filter { it.tag?.startsWith("reminder_sent_") == true }
+            .forEach { nm.cancel(it.tag, it.id) }
+    }
+
+    /** Explicit diagnostic; never changes real-course delivery markers. */
+    fun testNotification(ctx: Context): Boolean {
         ensureChannel(ctx)
         if (!hasPermission(ctx)) return false
+        return runCatching {
+            val notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setContentTitle("湖院通 · 测试提醒")
+                .setContentText("通知发送成功；实际课程提醒还需要确认学期和调度权限。")
+                .setAutoCancel(true).build()
+            post(ctx, "reminder_test", 0, notification)
+            true
+        }.getOrDefault(false)
+    }
 
-        val next = NextClass.find(
-            CredStore.timetableCache, CredStore.termStart
-        ) ?: return false
-
-        // 提前分钟数由用户在「消息设置」里配置（默认 10）
+    fun checkAndNotify(ctx: Context): Boolean = synchronized(com.hzu.campus.data.CourseState.lock) {
+        ensureChannel(ctx)
+        if (!CredStore.reminderEnabled || !hasPermission(ctx) || !CredStore.termConfirmed) return false
+        val now = com.hzu.campus.data.TermCalendar.calendar()
+        val day = com.hzu.campus.data.TermCalendar.day(now.timeInMillis)
+        val week = NextClass.currentWeekOf(CredStore.termStart)
+        if (week !in 1..CredStore.termWeeks) return false
+        val weekday = (now.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1
+        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
         val lead = CredStore.reminderLeadMin
-        // 只在 [1, lead] 分钟窗口内触发
-        if (next.minutesUntil !in 1..lead) return false
+        val slots = TimetableCache.load().first
+        var sent = false
+        for (slot in ReminderPolicy.due(slots, weekday, week, minute, lead)) {
+            val key = com.hzu.campus.data.ReminderPlan.key(slot, day)
+            // Honor markers written by the previous version during same-day upgrades.
+            if (CredStore.raw.getBoolean("notified_${day}_${slot.start}_${slot.courseName}", false)) {
+                CredStore.raw.edit().putBoolean(key, true).apply()
+                continue
+            }
+            val start = NextClass.PERIOD_START_MIN[slot.start - 1]
+            val next = NextClass.Next(slot.courseName, slot.classroom, start, start - minute, slot.start)
+            val delivered = deliveryGate.deliver(
+                alreadySent = { CredStore.raw.getBoolean(key, false) },
+                send = { sendCourse(ctx, next, lead, key) },
+                markSent = {
+                    val edit = CredStore.raw.edit()
+                    CredStore.raw.all.keys.filter {
+                        (it.startsWith("notified_") && !it.startsWith("notified_${day}_")) ||
+                            (it.startsWith("reminder_sent_") && !it.startsWith("reminder_sent_${day}_"))
+                    }.forEach { edit.remove(it) }
+                    edit.putBoolean(key, true).apply()
+                }
+            )
+            sent = delivered || sent
+        }
+        return sent
+    }
 
-        // 去重键：日期+课程+节次
-        val day = SimpleDateFormat("yyyy-MM-dd", Locale.CHINA).format(Date())
-        val key = "notified_" + day + "_" + next.period + "_" + next.courseName
-        if (CredStore.raw.getBoolean(key, false)) return false
-
+    private fun sendCourse(ctx: Context, next: NextClass.Next, lead: Int, key: String) {
         val hhmm = String.format(
             Locale.CHINA, "%02d:%02d",
             next.startMinOfDay / 60, next.startMinOfDay % 60
@@ -83,10 +129,14 @@ object ClassReminder {
             .setContentIntent(pi)
             .build()
 
-        runCatching {
-            NotificationManagerCompat.from(ctx).notify(next.period, n)
-            CredStore.raw.edit().putBoolean(key, true).apply()
+        post(ctx, key, 1, n)
+    }
+
+    private fun post(ctx: Context, tag: String, id: Int, notification: android.app.Notification) {
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            throw SecurityException("Notification permission is not granted")
         }
-        return true
+        NotificationManagerCompat.from(ctx).notify(tag, id, notification)
     }
 }
