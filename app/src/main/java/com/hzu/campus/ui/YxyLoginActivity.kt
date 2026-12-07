@@ -2,7 +2,7 @@ package com.hzu.campus.ui
 
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
-import android.graphics.Color
+import com.hzu.campus.R
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.EditText
@@ -42,17 +42,17 @@ class YxyLoginActivity : AppCompatActivity() {
         val density = resources.displayMetrics.density
         fun dp(v: Int) = (v * density).toInt()
 
-        val scroll = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#EDF6FF")) }
+        val scroll = ScrollView(this).apply { setBackgroundColor(getColor(R.color.campus_bg)) }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(24) + statusBarHeight(), dp(22), dp(30))
         }
 
-        fun head(text: String, size: Float, color: String, topPad: Int = 0): TextView =
+        fun head(text: String, size: Float, colorRes: Int, topPad: Int = 0): TextView =
             TextView(this).apply {
                 this.text = text
                 textSize = size
-                setTextColor(Color.parseColor(color))
+                setTextColor(getColor(colorRes))
                 setPadding(0, dp(topPad), 0, dp(6))
             }
 
@@ -62,23 +62,23 @@ class YxyLoginActivity : AppCompatActivity() {
             textSize = 15f
             setInputType(inputType)
             setSingleLine()
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(getColor(R.color.campus_card))
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
 
-        root.addView(head("易校园水电 · 登录", 22f, "#0E1522"))
+        root.addView(head("易校园水电 · 登录", 22f, R.color.campus_text))
         root.addView(head(
             "用易校园 App 的手机号登录，和官方 App 同一个账号。登录一次长期有效，无需抓包。",
-            13f, "#5A6B85", 8
+            13f, R.color.campus_sub, 8
         ))
 
         // ---- 手机号 ----
-        root.addView(head("手机号", 16f, "#0E1522", 20))
+        root.addView(head("手机号", 16f, R.color.campus_text, 20))
         phoneInput = field("phoneIn", "易校园注册手机号", android.text.InputType.TYPE_CLASS_PHONE)
         root.addView(phoneInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
         // ---- 短信验证码 ----
-        root.addView(head("短信验证码", 16f, "#0E1522", 16))
+        root.addView(head("短信验证码", 16f, R.color.campus_text, 16))
         val codeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -90,9 +90,9 @@ class YxyLoginActivity : AppCompatActivity() {
         smsBtn = TextView(this).apply {
             text = "获取验证码"
             textSize = 13f
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.campus_on_accent))
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#2F6BEE"))
+            setBackgroundColor(getColor(R.color.campus_accent))
             setPadding(dp(14), dp(12), dp(14), dp(12))
             val lp = LinearLayout.LayoutParams(-2, -2)
             lp.leftMargin = dp(10)
@@ -106,17 +106,17 @@ class YxyLoginActivity : AppCompatActivity() {
         loginBtn = TextView(this).apply {
             text = "登录"
             textSize = 15f
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.campus_on_accent))
             gravity = Gravity.CENTER
             setPadding(0, dp(13), 0, dp(13))
-            setBackgroundColor(Color.parseColor("#2F6BEE"))
+            setBackgroundColor(getColor(R.color.campus_accent))
             setOnClickListener { loginByCode() }
         }
         root.addView(loginBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) })
 
         hint = TextView(this).apply {
             textSize = 12f
-            setTextColor(Color.parseColor("#5A6B85"))
+            setTextColor(getColor(R.color.campus_sub))
             setPadding(0, dp(10), 0, 0)
         }
         root.addView(hint)
@@ -125,7 +125,7 @@ class YxyLoginActivity : AppCompatActivity() {
         val legacyToggle = TextView(this).apply {
             text = "登录不了？改用抓包凭证粘贴 ▸"
             textSize = 12f
-            setTextColor(Color.parseColor("#2F6BEE"))
+            setTextColor(getColor(R.color.campus_accent))
             setPadding(0, dp(18), 0, dp(4))
             setOnClickListener {
                 legacySection.visibility =
@@ -139,22 +139,22 @@ class YxyLoginActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             visibility = LinearLayout.GONE
         }
-        legacySection.addView(head("粘贴 shiroJID（HttpCanary 抓包获取）", 14f, "#5A6B85", 8))
+        legacySection.addView(head("粘贴 shiroJID（HttpCanary 抓包获取）", 14f, R.color.campus_sub, 8))
         legacyInput = EditText(this).apply {
             hint = "shiroJID=xxxxxxxx-xxxx-...（整段 Cookie 也行）"
             textSize = 13f
             setSingleLine()
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(getColor(R.color.campus_card))
             setPadding(dp(14), dp(12), dp(14), dp(12))
         }
         legacySection.addView(legacyInput, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
         val saveBtn = TextView(this).apply {
             text = "验证并保存凭证"
             textSize = 14f
-            setTextColor(Color.WHITE)
+            setTextColor(getColor(R.color.campus_on_accent))
             gravity = Gravity.CENTER
             setPadding(0, dp(11), 0, dp(11))
-            setBackgroundColor(Color.parseColor("#5A6B85"))
+            setBackgroundColor(getColor(R.color.campus_sub))
             setOnClickListener { verifyAndSaveLegacy() }
         }
         legacySection.addView(saveBtn, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
@@ -162,7 +162,7 @@ class YxyLoginActivity : AppCompatActivity() {
 
         root.addView(head(
             "隐私说明：登录凭据只保存在本机（加密存储），本 App 没有服务器，开发者看不到。",
-            12f, "#5A6B85", 24
+            12f, R.color.campus_sub, 24
         ))
 
         scroll.addView(root)
@@ -178,7 +178,7 @@ class YxyLoginActivity : AppCompatActivity() {
     private fun sendSms() {
         val phone = phoneInput.text?.toString()?.trim().orEmpty()
         if (phone.length != 11) {
-            showHint("请输入 11 位手机号", "#B25E00")
+            showHint("请输入 11 位手机号", R.color.campus_warn)
             return
         }
         if (smsSending) return
@@ -202,11 +202,11 @@ class YxyLoginActivity : AppCompatActivity() {
                         .putString("yxy_sms_phone", ph)
                         .putLong("yxy_sms_at", System.currentTimeMillis())
                         .apply()
-                    showHint("验证码已发送，请查收短信", "#1B7F3B")
+                    showHint("验证码已发送，请查收短信", R.color.campus_success)
                     startCountdown(60)
                 }, onFailure = { e ->
                     smsBtn.text = "获取验证码"
-                    showHint(e.message ?: "发送失败", "#D70015")
+                    showHint(e.message ?: "发送失败", R.color.campus_danger)
                 })
             }
         }
@@ -216,7 +216,7 @@ class YxyLoginActivity : AppCompatActivity() {
     private fun loginByCode() {
         val code = codeInput.text?.toString()?.trim().orEmpty()
         if (code.isBlank()) {
-            showHint("先填验证码", "#B25E00")
+            showHint("先填验证码", R.color.campus_warn)
             return
         }
         loginBtn.isClickable = false
@@ -247,7 +247,7 @@ class YxyLoginActivity : AppCompatActivity() {
                     setResult(RESULT_OK)
                     finish()
                 }, onFailure = { e ->
-                    showHint(e.message ?: "登录失败", "#D70015")
+                    showHint(e.message ?: "登录失败", R.color.campus_danger)
                 })
             }
         }
@@ -270,7 +270,7 @@ class YxyLoginActivity : AppCompatActivity() {
                     return
                 }
             }
-            showHint("粘贴凭证或点登录方式", "#B25E00")
+            showHint("粘贴凭证或点登录方式", R.color.campus_warn)
             return
         }
         thread {
@@ -288,7 +288,7 @@ class YxyLoginActivity : AppCompatActivity() {
                     setResult(RESULT_OK)
                     finish()
                 }, onFailure = { e ->
-                    showHint(e.message ?: "验证失败", "#D70015")
+                    showHint(e.message ?: "验证失败", R.color.campus_danger)
                 })
             }
         }
@@ -313,9 +313,9 @@ class YxyLoginActivity : AppCompatActivity() {
         handler.post(tick)
     }
 
-    private fun showHint(text: String, color: String) {
+    private fun showHint(text: String, colorRes: Int) {
         hint.text = text
-        hint.setTextColor(Color.parseColor(color))
+        hint.setTextColor(getColor(colorRes))
     }
 
     private fun statusBarHeight(): Int {

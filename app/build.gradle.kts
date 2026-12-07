@@ -34,7 +34,10 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            signingConfig = signingConfigs.getByName("release")   // debug 也用同一签名，方便互相覆盖安装
+            // Maintainer builds can share the release signature; fresh clones use Android's debug key.
+            if (file("huyuantong.keystore").isFile) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

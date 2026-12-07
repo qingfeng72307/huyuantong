@@ -109,7 +109,7 @@ class Bridge(private val ctx: Context, private val web: WebView) {
                         "/cxBind" -> cxBind(body)
                         "/cxSendSms" -> cxSendSms(body)
                         "/cxBindSms" -> cxBindSms(body)
-                        "/cxWorks" -> cxWorks(body)
+                        "/cxWorks" -> synchronized(cx) { cxWorks(body) }
                         "/yxyStatus" -> yxyStatusJson()
                         "/yxyCache" -> yxyCacheJson()
                         "/yxySendSms" -> yxySendSms(body)
@@ -544,52 +544,63 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         val o = if (body.isBlank()) JsonObject(emptyMap())
         else Json.parseToJsonElement(body).jsonObject
         val refresh = o["refresh"]?.jsonPrimitive?.booleanOrNull ?: false
-        val cached = CredStore.raw.getString("cx_works_cache", null)
-        if (!refresh && !cached.isNullOrBlank()) return cached
         if (!CredStore.isCxBound()) {
             throw CxClient.CxException(CxClient.CxException.Kind.AUTH, "还没登录学习通")
         }
+        val binding = CredStore.cxBinding
+        val cached = CredStore.raw.getString("cx_works_cache", null)?.let {
+            runCatching { Json.parseToJsonElement(it).jsonObject }.getOrNull()
+        }?.takeIf { it.containsKey("readCourses") }
+        if (!refresh && cached != null) return cached.toString()
+        val reader = CxClient()
+        CredStore.cxCookie?.takeIf { it.isNotBlank() }?.let { reader.setCookie(it) }
         // 密码直登方案：优先用存的账密静默重登（会话被顶/过期都能自愈）
         val user = CredStore.cxUsername
         val pwd = CredStore.cxPassword
         if (!user.isNullOrBlank() && !pwd.isNullOrBlank()) {
             try {
-                cx.login(user, pwd)
-                CredStore.cxCookie = cx.dumpCookie()
+                reader.login(user, pwd)
+                CredStore.renewCxCookie(binding, reader.dumpCookie())
                 CredStore.cxCookieAt = System.currentTimeMillis()
             } catch (e: CxClient.CxException) {
                 if (e.kind == CxClient.CxException.Kind.AUTH ||
                     e.kind == CxClient.CxException.Kind.RATE_LIMIT) throw e
                 // 网络问题继续用旧 cookie 试
             }
-        } else {
-            CredStore.cxCookie?.takeIf { it.isNotBlank() }?.let { cx.setCookie(it) }
         }
 
-        // 三层降级（航院通同款）：taskmsg → 收件箱 → 逐课扫描
-        val works = try {
-            cx.fetchWorksAll()
-        } catch (e: CxClient.CxException) {
-            if (e.kind == CxClient.CxException.Kind.AUTH ||
-                e.kind == CxClient.CxException.Kind.RATE_LIMIT) throw e
-            emptyList<CxClient.WorkItem>()
-        }
-
-        return buildJsonObject {
+        val scan = reader.fetchWorksAll()
+        val oldRows = (cached?.get("items") as? JsonArray).orEmpty()
+            .map { it.jsonObject }.groupBy { it["courseKey"]?.jsonPrimitive?.contentOrNull }
+        val result = buildJsonObject {
             put("source", "works")
-            put("courseCount", works.size)
-            put("items", JsonArray(works.map { w ->
-                buildJsonObject {
-                    put("course", w.courseName)
-                    put("title", w.title)
-                    put("status", w.status)
-                    put("raw", w.raw)
+            put("courseCount", scan.courses.size)
+            put("readCourses", scan.completed.size)
+            scan.reason?.let { put("reason", it) }
+            put("items", buildJsonArray {
+                for (course in scan.courses) {
+                    val key = "${course.courseId}:${course.classId}"
+                    val rows = scan.completed[course]
+                    if (rows == null) {
+                        oldRows[key].orEmpty().forEach { add(JsonObject(it + ("stale" to JsonPrimitive(true)))) }
+                    } else for (work in rows) {
+                        add(buildJsonObject {
+                            put("courseKey", key)
+                            put("course", work.courseName)
+                            put("title", work.title)
+                            put("status", work.status)
+                            put("raw", work.raw)
+                        })
+                    }
                 }
-            }))
-        }.also { r -> CredStore.raw.edit()
-            .putString("cx_works_cache", r.toString())
-            .putLong("cx_works_at", System.currentTimeMillis()).apply() }
-            .toString()
+            })
+        }.toString()
+        synchronized(CredStore) {
+            check(binding == CredStore.cxBinding && CredStore.isCxBound()) { "学习通账号已切换" }
+            CredStore.raw.edit().putString("cx_works_cache", result)
+                .putLong("cx_works_at", System.currentTimeMillis()).apply()
+        }
+        return result
     }
 
     // ---------------- U净（饮水用水统计） ----------------
@@ -911,6 +922,7 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         return buildJsonObject {
             put("roomName", bal.roomName)
             put("total", bal.totalSurplus)
+            put("cachedAt", System.currentTimeMillis())
             put("items", JsonArray(bal.items.map { i ->
                 buildJsonObject {
                     put("name", i.name)
@@ -1003,6 +1015,7 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         return buildJsonObject {
             put("roomName", bal.roomName)
             put("total", bal.totalSurplus)
+            put("cachedAt", System.currentTimeMillis())
             put("items", JsonArray(bal.items.map { i ->
                 buildJsonObject {
                     put("name", i.name)
@@ -1152,6 +1165,7 @@ class Bridge(private val ctx: Context, private val web: WebView) {
 
         return buildJsonObject {
             put("wallet", w.money)
+            put("cachedAt", System.currentTimeMillis())
             put("campusCard", card)   // 可能为 null（未签约免密）
             put("phone", CredStore.qzPhone ?: "")   // 供界面显示「尾号 xxxx」
             put("thisMonth", buildJsonObject {

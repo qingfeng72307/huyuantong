@@ -193,7 +193,7 @@ class CxClient {
         }
         val code = resp.code
         val body = resp.use { it.body?.string() ?: "" }
-        if (code == 403 || body.contains("antispider") || body.contains("9010")) {
+        if (code == 403 || code == 429 || body.contains("antispider") || body.contains("9010")) {
             throw CxException(CxException.Kind.RATE_LIMIT, "学习通限制了访问，请稍后再试")
         }
         if (code >= 500) throw CxException(CxException.Kind.NETWORK, "学习通服务异常 $code")
@@ -210,15 +210,20 @@ class CxClient {
             ?: throw CxException(CxException.Kind.PARSE, "课程接口返回异常，可能登录已失效")
 
         val out = mutableListOf<Course>()
-        j["channelList"]?.jsonArray?.forEach { ch ->
-            val content = ch.jsonObject["content"]?.jsonObject ?: return@forEach
+        val channels = j["channelList"] as? JsonArray
+            ?: throw CxException(CxException.Kind.PARSE, "未读到课程目录")
+        channels.forEach { ch ->
+            val content = ch.jsonObject["content"] as? JsonObject
+                ?: throw CxException(CxException.Kind.PARSE, "课程目录格式已变化")
             // 新形状：content.course.data[]
-            content["course"]?.jsonObject?.get("data")?.jsonArray?.forEach { c ->
+            val rows = (content["course"] as? JsonObject)?.get("data") as? JsonArray
+                ?: throw CxException(CxException.Kind.PARSE, "未能识别班课目录")
+            rows.forEach { c ->
                 val o = c.jsonObject
-                val id = o.str("id") ?: return@forEach
+                val id = o.str("id") ?: throw CxException(CxException.Kind.PARSE, "课程目录缺少课程编号")
                 out += Course(
                     courseId = id,
-                    classId = content.str("id") ?: "",
+                    classId = content.str("id") ?: throw CxException(CxException.Kind.PARSE, "课程目录缺少班级编号"),
                     cpi = content.str("cpi") ?: "",
                     name = o.str("name") ?: "",
                     teacher = o.str("teacherfactor") ?: ""
@@ -237,6 +242,7 @@ class CxClient {
      * workEnc：页面 HTML 里 id="workEnc" 隐藏域
      */
     fun fetchCourseMeta(c: Course): CourseMeta {
+        polite()
         val url = "https://mooc1.chaoxing.com/visit/stucoursemiddle" +
                 "?courseid=${c.courseId}&clazzid=${c.classId}" +
                 "&cpi=${c.cpi}&ismooc2=1&v=2"
@@ -245,8 +251,16 @@ class CxClient {
         val resp = try { http.newCall(req).execute() } catch (e: Exception) {
             throw CxException(CxException.Kind.NETWORK, "网络不通", e)
         }
+        val code = resp.code
         val finalUrl = resp.request.url.toString()
         val body = resp.use { it.body?.string() ?: "" }
+        if (code == 403 || code == 429 || body.contains("antispider") || body.contains("9010")) {
+            throw CxException(CxException.Kind.RATE_LIMIT, "学习通限制了访问，请稍后再试")
+        }
+        if (code == 401 || resp.request.url.host == "passport2.chaoxing.com") {
+            throw CxException(CxException.Kind.AUTH, "学习通登录已过期")
+        }
+        if (code !in 200..299) throw CxException(CxException.Kind.NETWORK, "学习通返回 HTTP $code")
 
         val stu = Regex("""[?&]enc=([0-9a-fA-F]{32})""").find(finalUrl)?.groupValues?.get(1) ?: ""
         val work = Regex("""id="workEnc"[^>]*value="([0-9a-fA-F]{32})"""").find(body)?.groupValues?.get(1) ?: ""
@@ -257,7 +271,7 @@ class CxClient {
     fun fetchWorks(course: Course, meta: CourseMeta? = null): List<WorkItem> {
         val m = meta ?: fetchCourseMeta(course)
         if (m.stuenc.isBlank() || m.workEnc.isBlank()) {
-            return emptyList()   // 无入口（多半已结课归档），静默跳过
+            throw CxException(CxException.Kind.PARSE, "未读到课程的作业入口")
         }
         val url = "https://mooc1.chaoxing.com/mooc2/work/list" +
                 "?courseId=${course.courseId}&classId=${course.classId}" +
@@ -267,7 +281,12 @@ class CxClient {
         if (html.contains("无权限的操作") || html.contains("无效的用户")) {
             throw CxException(CxException.Kind.AUTH, "作业列表读不了，重新绑定一次再试")
         }
-        return parseWorkList(html, course.name)
+        val works = parseWorkList(html, course.name)
+        if (works.isEmpty() && !Regex("暂无作业|没有作业|暂无数据|暂无任务").containsMatchIn(
+                org.jsoup.Jsoup.parse(html).body().text())) {
+            throw CxException(CxException.Kind.PARSE, "未能确认课程作业列表")
+        }
+        return works
     }
 
     private fun getWithReferer(url: String, referer: String): String {
@@ -282,33 +301,17 @@ class CxClient {
         }
         val code = resp.code
         val body = resp.use { it.body?.string() ?: "" }
-        if (code == 403 || body.contains("antispider") || body.contains("9010")) {
+        if (code == 403 || code == 429 || body.contains("antispider") || body.contains("9010")) {
             throw CxException(CxException.Kind.RATE_LIMIT, "学习通限制了访问，请稍后再试")
         }
+        if (code == 401 || resp.request.url.host == "passport2.chaoxing.com") {
+            throw CxException(CxException.Kind.AUTH, "学习通登录已过期")
+        }
+        if (code !in 200..299) throw CxException(CxException.Kind.NETWORK, "学习通返回 HTTP $code")
         return body
     }
 
-    /**
-     * 收件箱 + 逐课扫描 双通道拿作业（航院通的三层降级同款思路）：
-     *   1. gas/taskmsg —— 航院通主数据源，一次拿全部作业（含截止时间），JSON
-     *   2. 收件箱（notice.chaoxing.com）
-     *   3. 逐课扫描 work/list
-     */
-    fun fetchWorksAll(): List<WorkItem> {
-        // 🔴 航院通不用 taskmsg（反编译 0 次出现）。作业全部来自逐课扫描：
-        //    cxCourseMeta(拿 stuenc/workEnc) → cxWorkList(带 enc 查列表)
-        // 2026-11-26 用真实账号全链路实测：16 门课 → 12 条作业，与 App 显示一致。
-        val out = mutableListOf<WorkItem>()
-        val seen = mutableSetOf<String>()
-        for (c in fetchCourses()) {
-            val key = c.courseId + ":" + c.classId
-            if (key in seen) continue
-            seen.add(key)
-            if (seen.size > 8) break
-            try { out += fetchWorks(c) } catch (_: Exception) { }
-        }
-        return out
-    }
+    internal fun fetchWorksAll(): WorkScan = scanCourses(fetchCourses()) { fetchWorks(it) }
 
     /**
      * gas/taskmsg：航院通验证过的作业聚合接口。
@@ -463,3 +466,26 @@ class CxClient {
 
 private fun JsonObject.str(key: String): String? =
     (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() && it != "null" }
+
+internal data class WorkScan(
+    val courses: List<CxClient.Course>,
+    val completed: Map<CxClient.Course, List<CxClient.WorkItem>>,
+    val reason: String?
+)
+
+internal fun scanCourses(courses: List<CxClient.Course>, read: (CxClient.Course) -> List<CxClient.WorkItem>): WorkScan {
+    val distinct = courses.distinctBy { it.courseId to it.classId }
+    val completed = linkedMapOf<CxClient.Course, List<CxClient.WorkItem>>()
+    var reason: String? = null
+    for (course in distinct) {
+        try {
+            completed[course] = read(course)
+        } catch (e: CxClient.CxException) {
+            reason = e.message
+            if (e.kind == CxClient.CxException.Kind.AUTH ||
+                e.kind == CxClient.CxException.Kind.RATE_LIMIT ||
+                e.kind == CxClient.CxException.Kind.NETWORK) break
+        }
+    }
+    return WorkScan(distinct, completed, reason)
+}

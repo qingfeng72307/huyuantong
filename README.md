@@ -59,13 +59,15 @@
 
 Debug APK 位于 `app/build/outputs/apk/debug/app-debug.apk`。测试报告位于 `app/build/reports/tests/testDebugUnitTest/index.html`。以上八个测试类不使用校园网或真实账号。依赖已缓存时，可为测试命令添加 `--offline`。
 
-如果需要本地 Release 产物，可以将构建任务改为 `:app:assembleRelease`。当前 Release 使用本机的 debug 签名，自建 APK 不能作为官方签名包发布，签名不同也无法覆盖安装已有版本。
+如果需要本地 Release 产物，可以将构建任务改为 `:app:assembleRelease`。Release 需要维护者的项目签名文件。缺少该文件时 Debug 使用本机调试签名，无法覆盖安装使用其他签名的版本。
 
 常见问题：
 
 - **Java 版本错误**：运行 Wrapper 的 `--version` 检查 JVM。根据使用的入口调整 Android Studio 的 Gradle JDK 或终端的 `JAVA_HOME`。
 - **找不到 SDK 或 SDK 组件**：检查 `ANDROID_HOME`、`local.properties` 和 SDK Manager 中的已安装组件。在同一 SDK 环境中运行 `sdkmanager --licenses` 并按提示接受许可。
 - **Gradle 或依赖下载失败**：检查能否访问 Gradle 分发站和项目的 Maven 仓库。需要代理时，在用户目录的 `.gradle/gradle.properties` 设置 `systemProp.https.proxyHost` 和 `systemProp.https.proxyPort`。在国内网络环境下，可临时将 `gradle/wrapper/gradle-wrapper.properties` 中的下载地址改为 `distributionUrl=https\://mirrors.cloud.tencent.com/gradle/gradle-8.7-bin.zip`。保留官方 `distributionSha256Sum`，校验失败时请检查镜像或切回官方地址。
+
+课表、成绩、作业和余额的提供方、估算口径及页面操作见[Android 数据来源](docs/android-data-sources.md)。
 
 ## 桌面信息卡
 

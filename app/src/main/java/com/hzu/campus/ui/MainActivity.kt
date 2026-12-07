@@ -2,6 +2,7 @@ package com.hzu.campus.ui
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -10,6 +11,7 @@ import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import com.hzu.campus.R
 import com.hzu.campus.net.Bridge
 import com.hzu.campus.net.UiBridge
 
@@ -20,10 +22,16 @@ class MainActivity : AppCompatActivity() {
     private var pageReady = false
     private var pendingNavigation: Intent? = null
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppAppearance.updateSystemBars(this)
+        web.setBackgroundColor(getColor(R.color.campus_bg))
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        web = WebView(this)
+        web = WebView(this).apply { setBackgroundColor(getColor(R.color.campus_bg)) }
         setContentView(web)
 
         web.settings.apply {

@@ -1,7 +1,7 @@
 package com.hzu.campus.ui
 
 import android.annotation.SuppressLint
-import android.graphics.Color
+import com.hzu.campus.R
 import android.os.Bundle
 import android.view.Gravity
 import android.webkit.CookieManager
@@ -57,25 +57,25 @@ class ZfWebLoginActivity : AppCompatActivity() {
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(getColor(R.color.campus_card))
             setPadding(dp(14), dp(8) + statusBarHeight(), dp(8), dp(8))
         }
         val tip = TextView(this).apply {
             text = "登录成功后点右上角保存"
             textSize = 12f
-            setTextColor(Color.parseColor("#5A6B85"))
+            setTextColor(getColor(R.color.campus_sub))
         }
         val save = TextView(this).apply {
             text = "保存"
             textSize = 13f
-            setTextColor(Color.parseColor("#2F6BEE"))
+            setTextColor(getColor(R.color.campus_accent))
             setPadding(dp(14), dp(6), dp(14), dp(6))
             setOnClickListener { capture() }
         }
         val close = TextView(this).apply {
             text = "关闭"
             textSize = 13f
-            setTextColor(Color.parseColor("#D70015"))
+            setTextColor(getColor(R.color.campus_danger))
             setPadding(dp(10), dp(6), dp(4), dp(6))
             setOnClickListener { finish() }
         }
