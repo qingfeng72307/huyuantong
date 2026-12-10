@@ -32,6 +32,8 @@
     --course-aqua:#203f47; --course-rose:#49323c; --course-lime:#354129; --course-lilac:#413248;
     --course-ink:#f1f3f6;
   }
+  /* 原版课表用浅色渐变底，深色模式下文字必须保持深色，否则看不清 */
+  .blk, .blk .bn, .blk .br, .blk .bt { color:#12203a; }
   .skeleton { background:var(--field); }
   #toast { background:#dce3eb; color:#18212d; }
 }
@@ -97,9 +99,9 @@ select,textarea { color:var(--text); background:var(--field); max-width:100%; }
 .grid { gap:2px; }
 /* 🔴 课表一屏显示：行高由 grid-template-rows 等分容器高度决定，不再用 min-height 撑开 */
 .pcol,.cell { min-height:0; }
-.blk { border-radius:10px; padding:7px 4px; position:relative; }
-.blk .bn { font-weight:500; line-height:1.5; }
-.blk .br,.blk .bt { line-height:1.45; }
+.blk { border-radius:8px; position:relative; }
+.blk .bn { line-height:1.22; }
+.blk .br,.blk .bt { line-height:1.22; }
 .schedule-controls { display:flex; gap:8px; align-items:center; margin:12px 0; flex-wrap:wrap; }
 .schedule-controls .segbar { flex:1; margin:0; }
 .course-hero { display:block; width:100%; border:0; text-align:left; background:var(--hero); color:white; border-radius:24px; padding:24px; margin:0 0 18px; cursor:pointer; }
@@ -159,10 +161,10 @@ select,textarea { color:var(--text); background:var(--field); max-width:100%; }
 .schedule-days { display:flex; gap:6px; justify-content:flex-end; }
 .schedule-days button { min-height:44px; padding:0 9px; border:0; background:transparent; color:var(--sub); font-size:.78rem; }
 .schedule-days button[aria-pressed="true"] { color:var(--accent); font-weight:650; }
-.schedule-grid { grid-template-columns:27px repeat(var(--days),minmax(0,1fr)); gap:3px; }
+.grid { grid-template-columns:26px repeat(7,minmax(0,1fr)); gap:1px; }
 .schedule-grid .dhead.today,.schedule-grid .cell.today { background:transparent; }
-.schedule-grid .pcol i { font-size:.60rem; }
-.schedule-grid .blk { border:0; text-align:start; justify-content:center; min-height:0; padding:5px; cursor:pointer; }
-.schedule-grid .blk .bn { font-size:.74rem; font-weight:600; line-height:1.25; }
-.schedule-grid .blk .br { font-size:.64rem; line-height:1.3; }
+.pcol i { font-size:7px; line-height:1.15; }
+.schedule-grid .blk { border:0; text-align:start; min-height:0; padding:3px; cursor:pointer; }
+.schedule-grid .blk .bn { font-size:.66rem; font-weight:650; line-height:1.2; }
+.schedule-grid .blk .br { font-size:.58rem; line-height:1.2; }
 .schedule-source { margin:12px 0 0; }

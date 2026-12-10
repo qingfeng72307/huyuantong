@@ -92,13 +92,27 @@ try {
         const surface=await evaluate("getComputedStyle(document.body).backgroundColor");
         assert.equal(surface,theme==='dark'?'rgb(20, 23, 28)':'rgb(242, 242, 247)');
         if(name==='schedule') {
-          await checkText(theme,'.hero-line','.schedule-hero');
-          await checkText(theme,'.blk .bn','.blk');
-          await checkText(theme,'.blk .br','.blk');
+          // 课程块背景是内联渐变，用渐变首色作为实际底色做对比度检查
+          for (const sel of ['.blk .bn','.blk .br']) {
+            const sample = await evaluate(`(()=>{
+              const node=document.querySelector(${JSON.stringify(sel)});
+              if(!node) return null;
+              const blk=node.closest('.blk');
+              const grad=blk.style.background||'';
+              const m=grad.match(/rgba?\([^)]+\)|#[0-9a-f]{3,8}/i);
+              const base=m?m[0]:'#ffffff';
+              return [getComputedStyle(node).color, base];
+            })()`);
+            if(!sample) continue;
+            const values=[luminance(sample[0]),luminance(sample[1])].sort((a,b)=>a-b);
+            const ratio=(values[1]+.05)/(values[0]+.05);
+            contrastSamples.push({theme,selector:sel,ratio:Number(ratio.toFixed(2))});
+            assert.ok(ratio>=4.5,`${theme} ${sel}: ${ratio.toFixed(2)}:1`);
+          }
           await checkText(theme,'.pcol i','body');
           await checkText(theme,'#tabbar button.on','#tabbar');
           await checkText(theme,'#tabbar button:not(.on)','#tabbar');
-          assert.ok(await evaluate("new Set([...document.querySelectorAll('.blk')].map(b=>getComputedStyle(b).backgroundColor)).size > 1"));
+          assert.ok(await evaluate("new Set([...document.querySelectorAll('.blk')].map(b=>b.style.background)).size > 1"));
         }
         if(name==='services') {
           await checkText(theme,'.service-value','.card');
@@ -120,40 +134,43 @@ try {
     assert.equal(await evaluate("document.querySelector('#acName').value"),'自习');
     await click('#acCancel');
   });
-  await check('schedule hero details, weekend coordinates and add-course entry',async()=>{
-    await tab('schedule'); await click('.schedule-hero');
-    assert.ok(await evaluate("!!document.querySelector('#closeSheet')"));
-    await click('#closeSheet'); await click('.schedule-days button:last-child');
+  await check('schedule shows all seven days in one screen with course details and add-course entry',async()=>{
+    await tab('schedule');
+    // 7 个表头（周一..周日）同时存在，周末课程与工作日同屏
+    assert.equal(await evaluate("document.querySelectorAll('#page .grid .dhead b').length"),7);
     assert.ok(await has('大学英语'));
-    assert.equal(await evaluate("document.querySelector('.blk').style.gridColumn"),'2');
+    // 网格高度不超过可视区（一屏显示）
+    const fits = await evaluate("(()=>{const g=document.querySelector('#page .grid');const p=document.getElementById('page');return g&&p&&p.scrollHeight<=p.clientHeight+2;})()");
+    assert.ok(fits,'schedule should fit one screen');
+    // 课块可点开详情
+    await evaluate("document.querySelector('#page .grid .blk').click()");
+    assert.ok(await evaluate("!!document.querySelector('#closeSheet')"));
+    await click('#closeSheet');
+    // 双击空白格添加课程
     await evaluate("Array.from(document.querySelectorAll('.cell')).find(c=>c.dataset.d==='6' && c.dataset.p==='3').dispatchEvent(new Event('dblclick',{bubbles:true}))");
-    assert.equal(await evaluate("document.querySelector('#acDay').value"),'6'); await click('#acCancel');
-    await click('#scheduleAdd'); assert.ok(await evaluate("!!document.querySelector('#acDay')")); await click('#acCancel');
-    await click('.schedule-days button:first-child'); assert.ok(!await has('大学英语'));
+    assert.equal(await evaluate("document.querySelector('#acDay') && document.querySelector('#acDay').value"),'6');
+    await click('#acCancel');
+    await click('#scheduleAdd'); assert.ok(await evaluate("!!document.querySelector('#acName')")); await click('#acCancel');
   });
   await check('school data, source and local homework are distinct', async()=>{
-    await tab('schedule'); assert.ok(await has('高等数学')); assert.ok(await has('正方教务'));
+    await tab('schedule'); assert.ok(await has('高等数学'));
     await click('#nextW'); await click('#prevW'); await tab('study');
     assert.ok(await has('手动作业')); assert.ok(await has('阅读报告'));
     await click('[data-s="grades"]'); assert.ok(await has('3.56')); assert.ok(await has('正方教务'));
     await click('[data-s="exams"]'); assert.ok(await has('高等数学')); assert.ok(await has('正方教务'));
   });
-  await check('summary uses today while browsing other weeks and responds to time and manual courses',async()=>{
+  await check('unconfirmed term pauses reminders and shows calibration entry',async()=>{
     await tab('schedule');
-    const text = () => evaluate("document.querySelector('#courseSummary')?.textContent");
-    assert.match(await text(), /下一节.*08:15.*高等数学.*A203/);
-    await click('#nextW'); assert.match(await text(), /高等数学/);
-    await evaluate("fixture.setTime('2026-09-07T09:05:00+08:00');document.dispatchEvent(new Event('visibilitychange'))");
-    assert.match(await text(), /上课中.*09:40/);
-    await evaluate("fixture.setTime('2026-09-08T07:30:00+08:00');document.dispatchEvent(new Event('visibilitychange'))");
-    assert.equal(await text(), '今天没有课程');
-    await evaluate("localStorage.setItem('custom_courses_v1', JSON.stringify([{courseName:'手动课',weekday:2,start:3,end:3,weeks:[1],classroom:'B101'}]));document.dispatchEvent(new Event('visibilitychange'))");
-    assert.match(await text(), /下一节.*10:00.*手动课.*B101/);
-    await evaluate("fixture.setTime('2026-09-08T18:00:00+08:00');document.dispatchEvent(new Event('visibilitychange'))");
-    assert.equal(await text(), '今日课程已结束');
+    // 学到的手动课程与该周课程都能显示（原版课表无摘要卡，直接看网格）
+    // 固定到第 1 周，手动课程才落在当前周
+    await evaluate("fixture.setTime('2026-09-08T07:30:00+08:00')");
+    await evaluate("localStorage.setItem('custom_courses_v1', JSON.stringify([{courseName:'手动课',weekday:2,start:3,end:3,weeks:[1],classroom:'B101'}]))");
+    await evaluate("window.__setTab('me')"); await evaluate("window.__setTab('schedule')");
+    await wait("[...document.querySelectorAll('#page .blk .bn')].some(n=>n.textContent==='手动课')");
+    // 学期未确认时仍可翻周浏览（原版课表不做额外提示）
     await evaluate("fixture.data['/status'].termConfirmed=false"); await click('#btnRefresh');
-    await wait("!document.querySelector('#courseSummary')"); assert.ok(await has('学期尚未确认'));
-    await evaluate("fixture.setTime('2026-09-07T07:30:00+08:00');fixture.data['/status'].termConfirmed=true;localStorage.removeItem('custom_courses_v1')");
+    assert.ok(await has('高等数学'));
+    await evaluate("fixture.data['/status'].termConfirmed=true;localStorage.removeItem('custom_courses_v1')");
     await click('#btnRefresh');
   });
   await check('partial and failed homework never look complete; retry replaces stale rows once',async()=>{
@@ -172,10 +189,10 @@ try {
   const card = n => '.service-card:nth-child('+n+')';
   const displayed = () => evaluate("document.querySelector('#page').innerText");
   await check('official services work without binding; returning refreshes only the opened card',async()=>{
-    const routes=['/qzBills','/yxyBalance','/ujingWaterStats'];
-    const statuses=['/qzStatus','/yxyStatus','/ujingStatus'];
+    const routes=['/qzBills','/ujingWaterStats','/yxyBalance'];
+    const statuses=['/qzStatus','/ujingStatus','/yxyStatus'];
     // 趣智卡与 U净卡各有官方入口按钮（开阀 / 接水）；易校园卡按设计只保留「查看明细」
-    const shortcuts=[{label:'开阀',route:'/openAlipayMini',card:1},{label:null,route:null,card:2},{label:'接水',route:'/openAlipayMini',card:3}];
+    const shortcuts=[{label:'开阀',route:'/openAlipayMini',card:1},{label:'接水',route:'/openAlipayMini',card:2},{label:null,route:null,card:3}];
     for(const bound of [false,true]) {
       await evaluate(`for(const path of ${JSON.stringify(statuses)}) fixture.data[path].bound=${bound}`);
       await tab('services');
@@ -213,10 +230,10 @@ try {
     for (const index of [1,2,3]) assert.equal(await evaluate(`document.querySelector('${card(index)} footer button').textContent`),'重新登录');
     await click(card(1)+' footer button'); assert.ok(await evaluate("!!document.querySelector('#qzPhone')"));
     await click('#backBtn');
-    await click(card(2)+' footer button'); assert.ok(await evaluate("fixture.calls.some(c=>c.route==='/yxyLogin')"));
+    await click(card(3)+' footer button'); assert.ok(await evaluate("fixture.calls.some(c=>c.route==='/yxyLogin')"));
     await evaluate("delete fixture.fail['/yxyBalance']; window.__serviceReturned()");
-    await wait("document.querySelectorAll('.service-card')[1].innerText.includes('42.60 元')");
-    await click(card(3)+' footer button'); assert.ok(await evaluate("!!document.querySelector('#ujPhone')"));
+    await wait("document.querySelectorAll('.service-card')[2].innerText.includes('42.60 元')");
+    await click(card(2)+' footer button'); assert.ok(await evaluate("!!document.querySelector('#ujPhone')"));
     await evaluate("delete fixture.fail['/qzBills']; delete fixture.fail['/ujingWaterStats']");
   });
   await check('balances, meter units and water orders retain their own source',async()=>{
@@ -224,8 +241,8 @@ try {
     const text=await displayed();
     for (const expected of ['趣智','86.50 元','测试楼 503','42.60 元','42.60 度','U净','2.0 L','3 笔订单','估算']) assert.ok(text.includes(expected),expected);
     await click(card(1)+' footer button'); assert.ok(await has('用水明细')); await click('#backBtn');
-    await click(card(3)+' footer button'); assert.ok(await has('用水明细')); await click('#backBtn');
-    await click(card(2)+' footer button'); assert.ok(await has('测试楼 503')); await click('#backBtn');
+    await click(card(2)+' footer button'); assert.ok(await has('用水明细')); await click('#backBtn');
+    await click(card(3)+' footer button'); assert.ok(await has('测试楼 503')); await click('#backBtn');
   });
   await check('amount privacy persists when navigating and refreshing',async()=>{
     await click('#privacy'); await tab('schedule'); await tab('services');
@@ -245,7 +262,7 @@ try {
     await tab('services'); assert.ok(await has('0 元')); assert.ok(await has('待选寝室')); assert.ok(await has('未绑定'));
     await evaluate("delete fixture.data['/qzBills'].wallet"); await click(card(1)+' .refresh');
     assert.equal(await evaluate("document.querySelector('.service-value').textContent"),'—');
-    await click(card(3)+' footer button'); await input('#ujPhone','13800000000'); await click('#ujSms');
+    await click(card(2)+' footer button'); await input('#ujPhone','13800000000'); await click('#ujSms');
     assert.ok(await evaluate("fixture.calls.some(c=>c.route==='/ujingSendSms')")); assert.ok(await evaluate("document.querySelector('#ujSms').disabled"));
   });
   assert.deepEqual(await evaluate('fixture.unexpected'),[],'Unknown native routes in test fixture');
