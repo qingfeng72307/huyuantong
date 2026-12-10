@@ -405,32 +405,6 @@
     state.lastDir = null;
     p.appendChild(grid);
 
-    // 🔴 12 节 + 表头塞进一屏：按可用高度等分 13 行
-    function fitGrid() {
-      if (!grid.isConnected) return;
-      var top = grid.getBoundingClientRect().top;
-      var tab = document.getElementById('tabbar');
-      var tabH = tab ? tab.getBoundingClientRect().height : 0;
-      var avail = window.innerHeight - top - tabH - 30;
-      if (avail > 200) grid.style.height = avail + 'px';
-    }
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fitGrid);
-    else fitGrid();
-    if (!window.__scheduleFitBound) {
-      window.__scheduleFitBound = true;
-      if (typeof window.addEventListener === 'function') {
-        window.addEventListener('resize', function () {
-          var g = document.querySelector('#page .grid');
-          if (!g) return;
-          var top = g.getBoundingClientRect().top;
-          var tab = document.getElementById('tabbar');
-          var tabH = tab ? tab.getBoundingClientRect().height : 0;
-          var avail = window.innerHeight - top - tabH - 30;
-          if (avail > 200) g.style.height = avail + 'px';
-        });
-      }
-    }
-
     // 填课：教务课表 + 本地自定义课程 合并
     var allSlots = tt.slots.concat(loadCustom());
     allSlots.forEach(function (s) {
@@ -514,6 +488,7 @@
     attachSwipe(grid);
   }
 
+  var swipe = null;
   function attachSwipe(grid) {
     grid.addEventListener('touchstart', function (e) {
       if (e.touches.length !== 1) { swipe = null; return; }

@@ -1,14 +1,13 @@
 {
   "name": "湖院通",
-  "version": "1.8.2",
-  "code": 91,
-  "size": 2650857,
-  "sha256": "ca16ecea413b8ac471e084a494dc0caabd2002bb747f8fba4881d2e808916990",
-  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.8.2.apk",
+  "version": "1.8.3",
+  "code": 92,
+  "size": 2650029,
+  "sha256": "30e87cbd968c8212f33b7c68966df8ee7f0cd3e3c2bbbf1488858ce4b9e9be38",
+  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.8.3.apk",
   "notes": [
-    "课表回到原来那一版：7 天全部显示、课程块彩色渐变、节次栏显示起止时间",
-    "仍然一屏显示 12 节课，不用上下滑动（每行约 50px，比上一版更宽敞）",
-    "服务页顺序调整：趣智 · 钱包 → U净 · 今日饮水 → 易校园 · 宿舍水电",
-    "修复：深色模式下课表文字对比度不足"
+    "课表完全回到 1.7.0：七天全显、彩色渐变课块、节次栏显示起止时间、可上下滚动",
+    "恢复左右滑动切换周（上一版失效的原因已修：滑动状态变量声明丢失）",
+    "服务页顺序：趣智 · 钱包 → U净 · 今日饮水 → 易校园 · 宿舍水电"
   ]
 }

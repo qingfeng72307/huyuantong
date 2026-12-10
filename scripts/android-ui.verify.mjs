@@ -49,7 +49,11 @@ try {
   const has=async text=>evaluate(`document.getElementById('page').textContent.includes(${JSON.stringify(text)})`);
   const check=async(name,run)=>{await run();checks.push(name);console.log('PASS '+name);};
   const layout=async name=>{
-    await pause(30);
+    // 等渲染稳定：网格先出现，再测量，避免测量到布局中途
+    await wait("!!document.getElementById('page') && document.getElementById('page').children.length>0").catch(()=>{});
+    // 等翻页动画（.22s translateX）结束，避免把动画位移算成溢出
+    await evaluate("Promise.all(document.getAnimations().map(a=>a.finished.catch(()=>{})))").catch(()=>{});
+    await pause(150);
     const dimensions=await evaluate(`({page:[page.clientWidth,page.scrollWidth],body:[innerWidth,document.documentElement.scrollWidth]})`);
     layoutChecks++;
     if(dimensions.page[1]>dimensions.page[0]+1 || dimensions.body[1]>dimensions.body[0]+1)failures.push({name,...dimensions});
@@ -139,9 +143,32 @@ try {
     // 7 个表头（周一..周日）同时存在，周末课程与工作日同屏
     assert.equal(await evaluate("document.querySelectorAll('#page .grid .dhead b').length"),7);
     assert.ok(await has('大学英语'));
-    // 网格高度不超过可视区（一屏显示）
-    const fits = await evaluate("(()=>{const g=document.querySelector('#page .grid');const p=document.getElementById('page');return g&&p&&p.scrollHeight<=p.clientHeight+2;})()");
-    assert.ok(fits,'schedule should fit one screen');
+    // 1.7.0 布局：课表随内容撑高，页面可纵向滚动（不做一屏强制压缩）
+    const scrollable = await evaluate("(()=>{const p=document.getElementById('page');return p.scrollHeight>=p.clientHeight;})()");
+    assert.ok(scrollable,'schedule page should be scrollable');
+    // 左右滑动切周：派发触摸手势后周次必须变化
+    const swipe = await evaluate(`(()=>{
+      const g=document.querySelector('#page .grid');
+      const before=document.querySelector('.wkbar .t').textContent;
+      const mk=(x,y)=>new Touch({identifier:77,target:g,clientX:x,clientY:y,pageX:x,pageY:y});
+      const fire=(type,x,y)=>{const t=mk(x,y);
+        g.dispatchEvent(new TouchEvent(type,{touches:type==='touchend'?[]:[t],
+          targetTouches:type==='touchend'?[]:[t],changedTouches:[t],bubbles:true,cancelable:true}));};
+      fire('touchstart',330,420); fire('touchmove',240,420); fire('touchmove',150,420); fire('touchend',60,420);
+      const after=document.querySelector('.wkbar .t').textContent;
+      return JSON.stringify({before,after,changed:before!==after});
+    })()`);
+    const sw = JSON.parse(swipe);
+    assert.ok(sw.changed, 'swipe left should change week: ' + swipe);
+    // 滑回上一周
+    await evaluate(`(()=>{
+      const g=document.querySelector('#page .grid');
+      const mk=(x,y)=>new Touch({identifier:78,target:g,clientX:x,clientY:y,pageX:x,pageY:y});
+      const fire=(type,x,y)=>{const t=mk(x,y);
+        g.dispatchEvent(new TouchEvent(type,{touches:type==='touchend'?[]:[t],
+          targetTouches:type==='touchend'?[]:[t],changedTouches:[t],bubbles:true,cancelable:true}));};
+      fire('touchstart',60,420); fire('touchmove',150,420); fire('touchmove',240,420); fire('touchend',330,420);
+    })()`);
     // 课块可点开详情
     await evaluate("document.querySelector('#page .grid .blk').click()");
     assert.ok(await evaluate("!!document.querySelector('#closeSheet')"));

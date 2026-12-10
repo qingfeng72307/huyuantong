@@ -83,11 +83,11 @@ body{
 .grid{
   display:grid;
   grid-template-columns:26px repeat(7,minmax(0,1fr));
-  /* 表头 + 12 节：按容器高度等分，保证一屏显示完 */
-  grid-template-rows:minmax(30px,auto) repeat(12,minmax(0,1fr));
   gap:1px;
   width:100%;
   font-size:10px;
+  /* 横向甩动切周交给 JS；纵向滚动归浏览器 */
+  touch-action:pan-y;
 }
 .grid > *{min-width:0}
 
@@ -104,13 +104,13 @@ body{
 
 .pcol{
   display:flex;flex-direction:column;align-items:center;justify-content:center;
-  color:var(--faint);font-size:9px;min-height:0;line-height:1.3
+  color:var(--faint);font-size:9px;min-height:52px;line-height:1.3
 }
 .pcol b{font-size:10px;color:var(--sub)}
 .pcol i{font-style:normal;font-size:7px;line-height:1.15}
 .pcol.nowp b{color:var(--accent)}
 .pcol.nowp{background:rgba(47,107,238,.08);border-radius:8px}
-.cell{min-height:0;border-radius:8px;position:relative;background:transparent}
+.cell{min-height:52px;border-radius:8px;position:relative;background:transparent}
 
 /* 正在上课的块 */
 .blk.live{box-shadow:inset 0 0 0 2.5px var(--accent),0 4px 14px -4px rgba(47,107,238,.5)}

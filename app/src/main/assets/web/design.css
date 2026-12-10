@@ -33,6 +33,7 @@
     --course-ink:#f1f3f6;
   }
   /* 原版课表用浅色渐变底，深色模式下文字必须保持深色，否则看不清 */
+  /* 1.7.0 课表用浅色渐变底，深色模式下文字保持深色，否则对比度不足 */
   .blk, .blk .bn, .blk .br, .blk .bt { color:#12203a; }
   .skeleton { background:var(--field); }
   #toast { background:#dce3eb; color:#18212d; }
@@ -42,8 +43,7 @@ button,input,textarea,select { font:inherit; }
 button { touch-action:manipulation; }
 button:focus-visible,[role="button"]:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
 [hidden] { display:none!important; }
-#app { height:100%; height:100dvh; max-width:900px; margin:auto; }
-#page { padding:0 20px 28px; overflow-wrap:anywhere; }
+#app { height:100%; height:100dvh; max-width:900px; margin:auto; ; overflow-x:clip}
 #tabbar { position:relative; flex:none; background:var(--card); padding:4px 10px env(safe-area-inset-bottom); backdrop-filter:none; }
 #tabbar button { min-height:62px; height:auto; padding:8px 0; gap:4px; color:var(--faint); }
 #tabbar button span { font-size:.6875rem; font-weight:400; letter-spacing:normal; }
@@ -65,7 +65,6 @@ button:focus-visible,[role="button"]:focus-visible,input:focus-visible,select:fo
 .row .t2 { margin-top:4px; }
 .muted { font-size:var(--caption); line-height:1.5; color:var(--faint); }
 .row .val { font-weight:600; max-width:40%; overflow-wrap:anywhere; text-align:right; }
-.val,.metric,.wkbar,.pcol { font-variant-numeric:tabular-nums; }
 .linkrow { border-radius:0; margin:0; padding:15px 0; }
 .semoji,.ui-icon { width:38px; height:38px; border-radius:12px; background:var(--accent-soft); color:var(--accent); display:grid; place-items:center; flex:none; }
 .ui-icon.green { color:var(--success); background:var(--success-bg); }
@@ -96,12 +95,7 @@ select,textarea { color:var(--text); background:var(--field); max-width:100%; }
 .wkbar { margin:16px 0; gap:6px; }
 .wkbar button { min-height:44px; min-width:36px; font-weight:500; }
 .wkbar .t { font-size:var(--note); white-space:normal; }
-.grid { gap:2px; }
 /* 🔴 课表一屏显示：行高由 grid-template-rows 等分容器高度决定，不再用 min-height 撑开 */
-.pcol,.cell { min-height:0; }
-.blk { border-radius:8px; position:relative; }
-.blk .bn { line-height:1.22; }
-.blk .br,.blk .bt { line-height:1.22; }
 .schedule-controls { display:flex; gap:8px; align-items:center; margin:12px 0; flex-wrap:wrap; }
 .schedule-controls .segbar { flex:1; margin:0; }
 .course-hero { display:block; width:100%; border:0; text-align:left; background:var(--hero); color:white; border-radius:24px; padding:24px; margin:0 0 18px; cursor:pointer; }
@@ -127,44 +121,15 @@ select,textarea { color:var(--text); background:var(--field); max-width:100%; }
 #toast { z-index:1200; font-size:var(--note); }
 .form-actions { display:flex; gap:10px; flex-wrap:wrap; }
 .form-actions>* { flex:1; }
-.blk { color:var(--course-ink); }
-.blk.live .bn { color:inherit; }
-.blk .br,.blk .bt,.dhead.today i { opacity:1; }
-.blk .par { background:var(--card); color:var(--text); }
 .appitem { background:var(--field); }
 .badge.warn { color:var(--warn); background:var(--warn-bg); }
 .field input::placeholder,.field textarea::placeholder { color:var(--sub); opacity:1; }
-@media(min-width:700px) { #page { padding-left:32px; padding-right:32px; } }
+@media(min-width:700px) { #page { padding-left:14px; padding-right:14px; overflow-x:hidden; } }
 @media(max-width:359px) { #page { padding-left:14px; padding-right:14px; } .card { padding:14px; } }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
-.course-summary { margin: 0 0 6px; color: var(--text); font-size: var(--body); font-weight: 600; }
 .schedule-head { padding-bottom:0; gap:8px; }
 .schedule-head h1 { margin:0; letter-spacing:-.035em; }
 .schedule-head .icon-btn { border:0; background:var(--card); color:var(--accent); }
 .schedule-add { font-size:1.6rem; font-weight:400; }
 
-.course-summary { margin:0 0 8px; }
-.schedule-hero {
-  width:100%; display:grid; text-align:start; border:0; border-radius:18px;
-  padding:12px 16px 10px; color:#fff; background-color:var(--hero);
-  background-image:radial-gradient(circle at 89% 15%,transparent 0 64px,#ffffff20 65px,transparent 66px 92px,#ffffff0a 93px 116px,transparent 117px);
-  cursor:pointer; font-weight:400;
-}
-.schedule-hero .hero-label,.schedule-hero .hero-foot { font-size:.78rem; }
-.schedule-hero .hero-name { margin:6px 0 3px; font-size:1.18rem; font-weight:700; line-height:1.2; }
-.schedule-hero .hero-line { line-height:1.4; font-size:.78rem; display:inline; }
-.schedule-hero .hero-foot { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; border-top:1px solid #ffffff45; margin-top:8px; padding-top:7px; }
-.schedule-week { justify-content:space-between; margin:2px 0 0; }
-.schedule-week button { background:transparent; box-shadow:none; border:0; min-width:44px; font-size:1.2rem; }
-.schedule-week .week-current { font-size:1rem; color:var(--text); font-weight:650; }
 .week-current small { color:var(--sub); font-size:.76rem; font-weight:400; }
-.schedule-days { display:flex; gap:6px; justify-content:flex-end; }
-.schedule-days button { min-height:44px; padding:0 9px; border:0; background:transparent; color:var(--sub); font-size:.78rem; }
-.schedule-days button[aria-pressed="true"] { color:var(--accent); font-weight:650; }
-.grid { grid-template-columns:26px repeat(7,minmax(0,1fr)); gap:1px; }
-.schedule-grid .dhead.today,.schedule-grid .cell.today { background:transparent; }
-.pcol i { font-size:7px; line-height:1.15; }
-.schedule-grid .blk { border:0; text-align:start; min-height:0; padding:3px; cursor:pointer; }
-.schedule-grid .blk .bn { font-size:.66rem; font-weight:650; line-height:1.2; }
-.schedule-grid .blk .br { font-size:.58rem; line-height:1.2; }
-.schedule-source { margin:12px 0 0; }
