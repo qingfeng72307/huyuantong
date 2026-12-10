@@ -70,7 +70,18 @@ object CredStore {
     /** 学习通 Cookie（WebView 登录后导出） */
     var cxCookie: String?
         get() = prefs.getString("cx_cookie", null)
-        set(v) = prefs.edit().putString("cx_cookie", v).apply()
+        set(v) = synchronized(this) {
+            prefs.edit().putString("cx_cookie", v)
+                .putString("cx_binding", java.util.UUID.randomUUID().toString())
+                .remove("cx_works_cache").remove("cx_works_at").apply()
+        }
+
+    val cxBinding: String get() = prefs.getString("cx_binding", "") ?: ""
+
+    fun renewCxCookie(binding: String, value: String) = synchronized(this) {
+        check(binding == cxBinding) { "学习通账号已切换" }
+        prefs.edit().putString("cx_cookie", value).apply()
+    }
 
     var cxCookieAt: Long
         get() = prefs.getLong("cx_cookie_at", 0L)

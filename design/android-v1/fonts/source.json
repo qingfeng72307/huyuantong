@@ -1,0 +1,13 @@
+{
+  "sourceOrigin": "Locally installed font supplied to subset-font.py; not verified against an upstream checksum",
+  "upstreamReference": "https://github.com/google/fonts/tree/main/ofl/notosanssc",
+  "sourceFile": "NotoSansSC-VariableFont_wght.ttf",
+  "sourceFamily": "Noto Sans SC Thin",
+  "sourceVersion": "Version 2.004-H2;hotconv 1.0.118;makeotfexe 2.5.65603",
+  "sourceSHA256": "f90dc2975be56ee172ab57262a70b592786fd4b971982369cd255513a3dda7fa",
+  "license": "OFL-1.1 (see OFL.txt)",
+  "modification": "WOFF2 subset for prototype text, Latin and punctuation; weight axis retained",
+  "glyphs": 1311,
+  "bytes": 227032,
+  "outputSHA256": "a476c3bec452a2e5b0923bbbe3c63c4ab7b583fa79a41b35282e324e1aaffafe"
+}

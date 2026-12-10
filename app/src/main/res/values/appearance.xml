@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="campus_bg">#F2F2F7</color>
+    <color name="campus_card">#FFFFFF</color>
+    <color name="campus_text">#191A20</color>
+    <color name="campus_sub">#626573</color>
+    <color name="campus_accent">#075DBB</color>
+    <color name="campus_on_accent">#FFFFFF</color>
+    <color name="campus_danger">#B42B3B</color>
+    <color name="campus_success">#22613D</color>
+    <color name="campus_warn">#795019</color>
+    <bool name="campus_light_bars">true</bool>
+</resources>

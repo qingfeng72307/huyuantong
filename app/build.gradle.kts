@@ -11,8 +11,8 @@ android {
         applicationId = "com.hzu.campus"
         minSdk = 24
         targetSdk = 34
-        versionCode = 88
-        versionName = "1.7.0"
+        versionCode = 89
+        versionName = "1.8.0"
     }
 
     signingConfigs {
@@ -34,7 +34,10 @@ android {
             signingConfig = signingConfigs.getByName("release")
         }
         debug {
-            signingConfig = signingConfigs.getByName("release")   // debug 也用同一签名，方便互相覆盖安装
+            // Maintainer builds can share the release signature; fresh clones use Android's debug key.
+            if (file("huyuantong.keystore").isFile) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 

@@ -13,6 +13,14 @@ object InfoCardData {
         snapshot.getValue("data").toString() to snapshot.getValue("at").jsonPrimitive.long
     }.getOrNull()
     private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.contentOrNull.orEmpty()
+    fun lowBalance(kind: String, data: JsonObject): Boolean? {
+        val field = when (kind) {
+            "wallet" -> "wallet"
+            "utilities" -> "total"
+            else -> return null
+        }
+        return data.text(field).toBigDecimalOrNull()?.let { it < 10.toBigDecimal() }
+    }
     fun balance(kind: String, raw: String?): Card? = runCatching {
         val data = Json.parseToJsonElement(raw ?: return null).jsonObject
         if (kind == "wallet") {

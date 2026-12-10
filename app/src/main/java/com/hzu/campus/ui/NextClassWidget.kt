@@ -33,7 +33,7 @@ class NextClassWidget : AppWidgetProvider() {
             val v = RemoteViews(ctx.packageName, R.layout.widget_next)
             try {
                 val next = try {
-                    NextClass.find(com.hzu.campus.data.TimetableCache.combined(), CredStore.termStart)
+                    if (CredStore.termConfirmed) NextClass.find(com.hzu.campus.data.TimetableCache.combined(), CredStore.termStart) else null
                 } catch (_: Throwable) { null }
 
                 if (next == null) {
@@ -54,7 +54,7 @@ class NextClassWidget : AppWidgetProvider() {
                 }
 
                 val pi = PendingIntent.getActivity(
-                    ctx, 0, Intent(ctx, MainActivity::class.java),
+                    ctx, 401, Intent(ctx, MainActivity::class.java).putExtra("page", "schedule"),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 v.setOnClickPendingIntent(R.id.w2_root, pi)

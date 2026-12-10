@@ -60,7 +60,9 @@ object WebCacheJanitor {
         }
     }
 
-    /** 深度清理（手动触发）：缓存 + DOM Storage + 历史表单，Cookie 保留 */
+    /** 深度清理（手动触发）：只清 HTTP 缓存 + 历史表单，Cookie 和 DOM Storage 保留。
+     *  🔴 绝不能调 WebStorage.deleteAllData —— 手动作业(custom_works_v1)和自定义课程(custom_courses_v1)
+     *     都存在 localStorage 里，删了用户数据就没了（曾经的 bug：清完缓存手动作业消失）。 */
     fun deepClean(ctx: Context): Long {
         val before = usage(ctx)
         try {
@@ -70,7 +72,7 @@ object WebCacheJanitor {
             w.clearHistory()
             w.destroy()
         } catch (_: Exception) { }
-        runCatching { WebStorageCompat.clearAll() }
+        // 🔴 已移除 WebStorageCompat.clearAll()：DOM Storage 是用户数据（手动作业/自定义课程），不是缓存
         runCatching {
             val cacheDir = File(ctx.applicationInfo.dataDir, "cache")
             cacheDir.listFiles()?.forEach { it.deleteRecursively() }
@@ -85,17 +87,14 @@ object WebCacheJanitor {
 }
 
 /**
- * 对 android.webkit.WebStorage 的安全包装（反射，避免 API 差异崩溃）。
- * 🔴 注意：deleteAllData 会清掉我们自己的 localStorage（自定义课程存这里）。
- *    自定义课程以 localStorage 为准，所以清完后 JS 侧会重新从 CredStore 恢复不了——
- *    因此 deepClean 只在用户点"立即清理"时调用（弹窗确认过），且清完提示重进服务页。
+ * 旧版 WebStorage.clearAll 包装已废弃：deleteAllData 会把 localStorage 里的用户数据
+ * （手动作业 custom_works_v1、自定义课程 custom_courses_v1）一并清掉。
+ * 「清理缓存」现在只清 HTTP 缓存/表单/历史 —— 用户数据永远保留。
  */
 object WebStorageCompat {
+    /** 已废弃：不再清除任何数据。保留空实现以防旧调用点编译错误。 */
+    @Deprecated("清 DOM Storage 会丢用户数据（手动作业/自定义课程），禁止调用")
     fun clearAll() {
-        runCatching {
-            val cls = Class.forName("android.webkit.WebStorage")
-            val inst = cls.getMethod("getInstance").invoke(null)
-            cls.getMethod("deleteAllData").invoke(inst)
-        }
+        // intentionally no-op
     }
 }

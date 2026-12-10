@@ -31,6 +31,10 @@ class InfoCardWidget : AppWidgetProvider() {
     companion object {
         // Keep a strong reference: SharedPreferences holds listeners weakly.
         private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                "qz_session", "qz_phone" -> BalanceAlerts.accountChanged(com.hzu.campus.CampusApp.instance, "wallet")
+                "yxy_ymid", "yxy_cookie", "yxy_room" -> BalanceAlerts.accountChanged(com.hzu.campus.CampusApp.instance, "utilities")
+            }
             if (key == null || key.endsWith("_widget_snapshot") || key.endsWith("_widget_status") || key in setOf("tt_cache", "custom_courses_v2", "term_start",
                     "term_confirmed", "term_weeks", "qz_session", "qz_phone", "yxy_ymid", "yxy_cookie", "yxy_room")) {
                 updateAll(com.hzu.campus.CampusApp.instance)
@@ -64,14 +68,23 @@ class InfoCardWidget : AppWidgetProvider() {
         }
         private fun render(ctx: Context, id: Int, kind: String?, settings: InfoCardOptions, grouped: Boolean = false, horizontal: Boolean = false): RemoteViews {
             val manager = AppWidgetManager.getInstance(ctx)
+            val options = manager.getAppWidgetOptions(id)
+            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            val cellHeight = if (grouped && !horizontal) height / settings.contents.size else height
+            val compact = cellHeight < 180
+            val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110) >= 220
             var at = 0L
             var card = if (kind == "course") {
                 val next = NextClass.find(TimetableCache.combined(), CredStore.termStart)
                 when {
                     !CredStore.termConfirmed -> InfoCardData.Card("下节课", "待确认学期", "请在学期设置中确认开学日期")
                     next == null -> InfoCardData.Card("下节课", "今天没有课了", "打开应用查看课表")
-                    else -> InfoCardData.Card(if (next.minutesUntil <= 0) "正在上课" else "下节课", next.courseName,
-                        "%02d:%02d · 第%d节\n%s".format(next.startMinOfDay / 60, next.startMinOfDay % 60, next.period, next.classroom.ifBlank { "教室待定" }))
+                    else -> {
+                        val time = "%02d:%02d".format(Locale.CHINA, next.startMinOfDay / 60, next.startMinOfDay % 60)
+                        val room = next.classroom.ifBlank { "教室待定" }
+                        InfoCardData.Card(if (next.minutesUntil <= 0) "正在上课" else "下节课", next.courseName,
+                            if (compact) "$time · $room" else "$time · 第${next.period}节\n$room")
+                    }
                 }
             } else if (kind != null) {
                 val snapshot = InfoCardStore.snapshot(kind)
@@ -85,11 +98,6 @@ class InfoCardWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.info_title, card.title)
             views.setTextViewText(R.id.info_value, card.value)
             views.setTextViewText(R.id.info_detail, card.detail)
-            val options = manager.getAppWidgetOptions(id)
-            val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
-            val cellHeight = if (grouped && !horizontal) height / settings.contents.size else height
-            val compact = cellHeight < 180
-            val wide = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 110) >= 220
             views.setTextViewTextSize(R.id.info_value, android.util.TypedValue.COMPLEX_UNIT_SP, if (wide && !compact) 24f else 18f)
             views.setInt(R.id.info_value, "setMaxLines", if (compact) 1 else 2)
             views.setViewVisibility(R.id.info_detail, if (compact) View.GONE else View.VISIBLE)
@@ -103,7 +111,8 @@ class InfoCardWidget : AppWidgetProvider() {
                 at > 0 && InfoCardOptions.stale(at, System.currentTimeMillis()) -> "数据较旧 · "
                 else -> ""
             }
-            views.setTextViewText(R.id.info_updated, if (warning.isNotBlank() && !warning.endsWith(" · ")) warning else if (kind == "course" && compact) card.detail.substringBefore("\n") else if (at == 0L) "" else warning + "更新 " + SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).apply { timeZone = TermCalendar.zone }.format(java.util.Date(at)))
+            views.setTextViewText(R.id.info_updated, if (warning.isNotBlank() && !warning.endsWith(" · ")) warning else if (kind == "course" && compact) card.detail else if (at == 0L) "" else warning + "更新 " + SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).apply { timeZone = TermCalendar.zone }.format(java.util.Date(at)))
+            views.setInt(R.id.info_updated, "setMaxLines", if (compact && kind == "course") 2 else 1)
             views.setViewVisibility(R.id.info_updated, if (warning.isNotBlank() || at > 0L || (kind == "course" && compact)) View.VISIBLE else View.GONE)
             val config = Intent(ctx, InfoCardConfigActivity::class.java).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
                 .setData(android.net.Uri.parse("hzu-widget://configure/$id"))

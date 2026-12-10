@@ -3,7 +3,7 @@ name: Android build
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, codex/android-ui-business-integration]
   workflow_dispatch:
 
 permissions:
@@ -36,8 +36,11 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Verify WebView reminder logic
-        run: node --test scripts/reminder-ui.test.cjs
+      - name: Verify WebView logic and service cards
+        run: |
+          node --test scripts/reminder-ui.test.cjs scripts/ui-model.test.cjs
+      - name: Exercise shipped pages with a synthetic bridge
+        run: node scripts/android-ui.verify.mjs
 
       - uses: gradle/actions/setup-gradle@v5
 
@@ -70,7 +73,8 @@ jobs:
             --tests 'com.hzu.campus.TimetableDataTest' `
             --tests 'com.hzu.campus.ReminderPlanTest' `
             --tests 'com.hzu.campus.SyncPolicyTest' `
-            --tests 'com.hzu.campus.InfoCardDataTest'
+            --tests 'com.hzu.campus.InfoCardDataTest' `
+            --tests 'com.hzu.campus.WorkScanTest'
 
       # Dependencies are already resolved above, so the suite must also pass
       # without network access. --rerun forces a real execution instead of
@@ -87,7 +91,8 @@ jobs:
             --tests 'com.hzu.campus.TimetableDataTest' `
             --tests 'com.hzu.campus.ReminderPlanTest' `
             --tests 'com.hzu.campus.SyncPolicyTest' `
-            --tests 'com.hzu.campus.InfoCardDataTest'
+            --tests 'com.hzu.campus.InfoCardDataTest' `
+            --tests 'com.hzu.campus.WorkScanTest'
 
       - name: Upload unit test reports
         if: ${{ always() }}
@@ -97,4 +102,6 @@ jobs:
           path: |
             app/build/reports/tests/testDebugUnitTest/
             app/build/test-results/testDebugUnitTest/TEST-*.xml
+            build/android-ui-integration/verification.json
+            build/android-ui-integration/chrome.log
           if-no-files-found: warn

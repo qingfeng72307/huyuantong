@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.net.http.SslError
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -46,6 +47,11 @@ class WebActivity : AppCompatActivity() {
     private lateinit var progress: ProgressBar
     private var desktopUA = false
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AppAppearance.updateSystemBars(this)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,7 +76,14 @@ class WebActivity : AppCompatActivity() {
                 .apply { gravity = Gravity.TOP }
         )
 
-        setContentView(root)
+        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(root, LinearLayout.LayoutParams(-1, 0, 1f))
+        val close = android.widget.Button(this).apply {
+            text = "关闭网页"
+            setOnClickListener { finish() }
+        }
+        content.addView(close, LinearLayout.LayoutParams(-1, -2))
+        setContentView(content)
 
         web.settings.apply {
             javaScriptEnabled = true
@@ -194,16 +207,7 @@ class WebActivity : AppCompatActivity() {
         if (::web.isInitialized && web.canGoBack()) {
             web.goBack()
         } else {
-            // 已经在页面根部：快速按两次返回才退出容器（防误触）
-            val now = System.currentTimeMillis()
-            if (now - lastBackAt < 800) {
-                super.onBackPressed()
-            } else {
-                lastBackAt = now
-                android.widget.Toast.makeText(this, "再按一次退出网页", android.widget.Toast.LENGTH_SHORT).show()
-            }
+            super.onBackPressed()
         }
     }
-
-    private var lastBackAt = 0L
 }

@@ -48,7 +48,8 @@ class UiBridge(private val ctx: Context, private val web: WebView) {
                                 Intent(if (appAllowed) android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS
                                     else android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                                     .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName)
-                                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, com.hzu.campus.ui.ClassReminder.CHANNEL_ID)
+                                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, if (Json.parseToJsonElement(body.ifBlank { "{}" }).jsonObject["channel"]?.jsonPrimitive?.contentOrNull == "balance")
+                                        com.hzu.campus.ui.BalanceAlerts.CHANNEL else com.hzu.campus.ui.ClassReminder.CHANNEL_ID)
                             } else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                 android.net.Uri.parse("package:" + ctx.packageName))
                             ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -185,8 +186,8 @@ class UiBridge(private val ctx: Context, private val web: WebView) {
                         if (launched) {
                             ok(cb, """{"opened":"alipay"}""")
                         } else if (fallback.isNotBlank()) {
-                            LifeService.openRaw(ctx, fallback)
-                            ok(cb, """{"opened":"browser"}""")
+                            if (LifeService.openRaw(ctx, fallback)) ok(cb, """{"opened":"browser"}""")
+                            else fail(cb, "未找到可打开该服务的应用")
                         } else {
                             fail(cb, "没有安装支付宝")
                         }

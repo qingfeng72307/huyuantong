@@ -9,10 +9,10 @@ import com.hzu.campus.net.*
 import kotlinx.serialization.json.*
 import java.util.concurrent.TimeUnit
 
-/** Refresh only services requested by installed, opted-in widgets. Never submit passwords. */
+/** Background reads require an opted-in widget or balance alert and an existing session. */
 class InfoCardRefreshWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result {
-        val requested = ids(applicationContext).flatMap { InfoCardStore.options(applicationContext, it).services() }.filter { it != "course" }.toSet()
+        val requested = ids(applicationContext).flatMap { InfoCardStore.options(applicationContext, it).services() }.filter { it != "course" }.toSet() + BalanceAlerts.enabledKinds()
         requested.forEach { kind ->
             if (isStopped) return Result.success()
             val owner = InfoCardStore.owner(kind) ?: return@forEach
@@ -40,12 +40,13 @@ class InfoCardRefreshWorker(ctx: Context, params: WorkerParameters) : Worker(ctx
                     val balance = client.fetchBalance(room)
                     buildJsonObject {
                         put("roomName", balance.roomName)
+                        put("total", balance.totalSurplus)
                         put("items", JsonArray(balance.items.map { item -> buildJsonObject {
                             put("name", item.name); put("mdtype", item.mdtype); put("surplus", item.surplus)
                         } }))
                     }
                 }
-                if (InfoCardData.balance(kind, data.toString()) == null) {
+                if (InfoCardData.balance(kind, data.toString()) == null && InfoCardData.lowBalance(kind, data) == null) {
                     InfoCardStore.status(kind, owner, "error")
                 } else InfoCardStore.publish(kind, owner, data.toString())
             } catch (e: Exception) {
@@ -62,7 +63,7 @@ class InfoCardRefreshWorker(ctx: Context, params: WorkerParameters) : Worker(ctx
         fun ids(ctx: Context): IntArray = AppWidgetManager.getInstance(ctx).getAppWidgetIds(ComponentName(ctx, InfoCardWidget::class.java))
         fun schedule(ctx: Context) {
             val work = WorkManager.getInstance(ctx)
-            if (ids(ctx).none { id -> InfoCardStore.options(ctx, id).let { it.services().isNotEmpty() } }) {
+            if (BalanceAlerts.enabledKinds().isEmpty() && ids(ctx).none { id -> InfoCardStore.options(ctx, id).let { it.services().isNotEmpty() } }) {
                 work.cancelUniqueWork("info_card_refresh"); return
             }
             work.enqueueUniquePeriodicWork("info_card_refresh", ExistingPeriodicWorkPolicy.KEEP,

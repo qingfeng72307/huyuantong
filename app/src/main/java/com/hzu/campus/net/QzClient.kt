@@ -180,7 +180,7 @@ class QzClient {
         val o = parseJson(resp)
         val data = o["data"]?.jsonObject ?: throw QzException(QzException.Kind.PARSE, "余额返回异常")
         return Wallet(
-            money = data.str("money") ?: "0",
+            money = data.str("money") ?: "--",
             real = data.str("accountRealMoney") ?: "0",
             given = data.str("accountGivenMoney") ?: "0"
         )

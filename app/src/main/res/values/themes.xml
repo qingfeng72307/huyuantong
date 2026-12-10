@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="Theme.Campus" parent="Theme.Material3.Light.NoActionBar">
-        <item name="android:statusBarColor">#EDF6FF</item>
-        <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowBackground">#EDF6FF</item>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <style name="Theme.Campus" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/campus_bg</item>
+        <item name="android:navigationBarColor">@color/campus_navigation_bar</item>
+        <item name="android:windowLightStatusBar">@bool/campus_light_bars</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">@bool/campus_light_bars</item>
+        <item name="colorPrimary">@color/campus_accent</item>
+        <item name="colorOnPrimary">@color/campus_on_accent</item>
+        <item name="android:windowBackground">@color/campus_bg</item>
     </style>
 </resources>

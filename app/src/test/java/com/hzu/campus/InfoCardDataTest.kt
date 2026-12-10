@@ -1,10 +1,25 @@
 package com.hzu.campus
 
 import com.hzu.campus.data.InfoCardData
+import kotlinx.serialization.json.*
 import org.junit.Assert.*
 import org.junit.Test
 
 class InfoCardDataTest {
+    @Test fun alertsCompareOnlyTheMonetaryBalanceOfTheRequestedService() {
+        val reading = buildJsonObject { put("total", "10"); put("wallet", "9.99"); put("surplus", "0") }
+        assertEquals(false, InfoCardData.lowBalance("utilities", reading))
+        assertEquals(true, InfoCardData.lowBalance("wallet", reading))
+        assertNull(InfoCardData.lowBalance("water", reading))
+        assertEquals(true, InfoCardData.lowBalance("utilities", buildJsonObject { put("total", 0) }))
+    }
+
+    @Test fun missingOrInvalidAmountsCannotTriggerOrRearmAnAlert() {
+        for (value in listOf("", "--", "NaN", "null")) {
+            assertNull(InfoCardData.lowBalance("wallet", buildJsonObject { put("wallet", value) }))
+        }
+        assertNull(InfoCardData.lowBalance("utilities", buildJsonObject { put("surplus", 1) }))
+    }
     @Test fun walletUsesWalletBalanceRatherThanSpendingOrCampusCard() {
         val card = InfoCardData.balance("wallet", """{"wallet":"12.30","campusCard":"99","thisMonth":{"sum":"100"}}""")!!
         assertEquals("¥12.30", card.value)

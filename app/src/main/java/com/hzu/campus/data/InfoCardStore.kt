@@ -30,6 +30,7 @@ object InfoCardStore {
     }
     fun owner(kind: String): String? {
         val source = when (kind) {
+            "water" -> CredStore.ujingToken?.let { "ujing|$it" } ?: return null
             "wallet" -> if (CredStore.isQzBound()) "qz|${CredStore.qzPhone}|${CredStore.qzSession}" else return null
             "utilities" -> if (CredStore.isYxyBound() || CredStore.isYxyLoginBound())
                 "yxy|${CredStore.yxyYmId}|${CredStore.yxyCookie}|${CredStore.yxyRoom}" else return null
@@ -44,6 +45,7 @@ object InfoCardStore {
             put("owner", expectedOwner); put("data", Json.parseToJsonElement(data)); put("at", System.currentTimeMillis())
         }
         CredStore.raw.edit().putString(snapshotKey(kind), snapshot.toString()).apply()
+        com.hzu.campus.ui.BalanceAlerts.onReading(kind, expectedOwner, data)
     }
     private fun snapshotKey(kind: String) = if (kind == "wallet") "qz_widget_snapshot" else "yxy_widget_snapshot"
 

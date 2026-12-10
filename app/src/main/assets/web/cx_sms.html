@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<meta name="color-scheme" content="light dark">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>安全验证</title>
 <script src="https://captcha.chaoxing.com/load.min.js"></script>
@@ -11,6 +12,11 @@
   #tip{color:#5a6b85;font-size:14px;margin-bottom:12px}
   #captcha{width:300px}
   #st{color:#2f6bee;font-size:13px;margin-top:14px;min-height:20px}
+  @media (prefers-color-scheme: dark) {
+    body{background:#14171c;color:#eff2f6}
+    #tip{color:#bcc5d0}
+    #st{color:#91bdff}
+  }
 </style>
 </head>
 <body>
