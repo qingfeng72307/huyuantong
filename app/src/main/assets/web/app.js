@@ -316,8 +316,11 @@
     var footer = summary.concurrent > 1 ? '同时段共 ' + summary.concurrent + ' 门' : '今日共 ' + summary.items.length + ' 门课';
     var contents = '<span class="hero-label">' + esc(label) + '</span>' +
       '<strong class="hero-name">' + esc(c.courseName) + '</strong>' +
-      '<span class="hero-line">' + esc(c.classroom || '教室待定') + '</span>' +
-      '<span class="hero-line">' + esc([c.teacher, '第 ' + range + ' 节'].filter(Boolean).join(' · ')) + '</span>' +
+      '<span class="hero-line">' + esc([
+        c.classroom || '教室待定',
+        c.teacher,
+        '第 ' + range + ' 节'
+      ].filter(Boolean).join(' · ')) + '</span>' +
       '<span class="hero-foot"><span>' + esc(footer) + '</span><span>查看详情 ↗</span></span>';
     var button = node.querySelector('button');
     if (!button) {
@@ -349,10 +352,6 @@
       '</div>'
     ));
 
-    var campusDateLabel = new Date().toLocaleDateString('zh-CN', {
-      timeZone: 'Asia/Shanghai', month: 'long', day: 'numeric', weekday: 'long'
-    });
-    p.appendChild(el('<p class="schedule-date">' + esc(campusDateLabel) + '</p>'));
     document.getElementById('btnRefresh').onclick = function () { loadTimetable(true); };
     var tt = state.tt;
     if (!tt) {
@@ -444,6 +443,37 @@
     if (state.lastDir === 'prev') grid.classList.add('anim-prev');
     state.lastDir = null;
     p.appendChild(grid);
+
+    // 🔴 12 节课要塞进一屏，不能靠滚动：按当前可用高度等分 12 行
+    function fitGrid() {
+      if (!grid.isConnected) return;
+      var top = grid.getBoundingClientRect().top;
+      var tab = document.getElementById('tabbar');
+      var tabH = tab ? tab.getBoundingClientRect().height : 0;
+      // 预留底部「来源」说明行，否则整页还会多出一截需要滚动
+      var note = document.querySelector('.schedule-source');
+      var noteH = note ? (note.getBoundingClientRect().height + 26) : 0;
+      var avail = window.innerHeight - top - tabH - noteH - 16;
+      if (avail > 200) grid.style.height = avail + 'px';
+    }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(fitGrid);
+    else fitGrid();
+    if (!window.__scheduleFitBound) {
+      window.__scheduleFitBound = true;
+      if (typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', function () {
+          var g = document.querySelector('.schedule-grid');
+          if (!g) return;
+          var top = g.getBoundingClientRect().top;
+          var tab = document.getElementById('tabbar');
+          var tabH = tab ? tab.getBoundingClientRect().height : 0;
+          var note = document.querySelector('.schedule-source');
+          var noteH = note ? (note.getBoundingClientRect().height + 26) : 0;
+          var avail = window.innerHeight - top - tabH - noteH - 16;
+          if (avail > 200) g.style.height = avail + 'px';
+        });
+      }
+    }
 
     // 填课：教务课表 + 本地自定义课程 合并
     allSlots.forEach(function (s) {
@@ -855,15 +885,15 @@
         read: function (force) { return api(route, { refresh: force }); }
       }));
     }
-    card('洗澡热水 · 趣智', '/qzStatus', '/qzBills', function (d) {
+    card('趣智 · 钱包', '/qzStatus', '/qzBills', function (d) {
       return { value: amountLabel(d.wallet, '元'), note: [
         d.last && d.last.time ? '最近消费 ' + d.last.time.slice(5, 16) : '',
         sourceTime(d.cachedAt)
       ].filter(Boolean).join(' · ') };
     }, drawQzPage, function () { drawQzPage(true); },
-      mini('打开趣智小程序', { appId: '2018090661238647', page: 'pages/index/index', fallback: 'https://ur.alipay.com/_VGY4M41BEGBk4R3OaMhDA' }), '/qzCache');
+      mini('开阀', { appId: '2018090661238647', page: 'pages/index/index', fallback: 'https://ur.alipay.com/_VGY4M41BEGBk4R3OaMhDA' }), '/qzCache');
 
-    card('宿舍水电 · 易校园', '/yxyStatus', '/yxyBalance', function (d) {
+    card('易校园 · 宿舍水电', '/yxyStatus', '/yxyBalance', function (d) {
       if (d.needRoom) return { value: '待选寝室', note: '' };
       var note = [d.roomName];
       (d.items || []).forEach(function (item) {
@@ -874,9 +904,9 @@
       return { value: amountLabel(d.total, '元'), note: note.filter(Boolean).join(' · ') };
     }, drawElec, function () {
       return native('/yxyLogin');
-    }, { label: '打开易校园', open: function () { return native('/openApp', {pkg:'cn.com.yunma.school.app'}); } }, '/yxyCache', true);
+    }, null, '/yxyCache', true);
 
-    card('今日饮水 · U净', '/ujingStatus', '/ujingWaterStats', function (d) {
+    card('U净 · 今日饮水', '/ujingStatus', '/ujingWaterStats', function (d) {
       return { value: amountLabel(d.today && d.today.liters, 'L'), note: [
         d.today && d.today.count != null ? d.today.count + ' 笔订单' : '',
         d.week ? '本周 ' + amountLabel(d.week.liters, 'L') : '',
@@ -884,7 +914,7 @@
         '水量可能含估算', sourceTime(d.cachedAt)
       ].filter(Boolean).join(' · ') };
     }, drawUjingPage, drawUjingLogin,
-      mini('打开 U净小程序', { appId: '2021002174638299', page: 'pages/home/home', fallback: 'https://www.wmslz.com/s/6x8yNo516Zw' }));
+      mini('接水', { appId: '2021002174638299', page: 'pages/home/home', fallback: 'https://www.wmslz.com/s/6x8yNo516Zw' }));
   }
 
   // ---------------- 工作台 ----------------

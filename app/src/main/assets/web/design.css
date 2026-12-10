@@ -95,7 +95,8 @@ select,textarea { color:var(--text); background:var(--field); max-width:100%; }
 .wkbar button { min-height:44px; min-width:36px; font-weight:500; }
 .wkbar .t { font-size:var(--note); white-space:normal; }
 .grid { gap:2px; }
-.pcol,.cell { min-height:58px; }
+/* 🔴 课表一屏显示：行高由 grid-template-rows 等分容器高度决定，不再用 min-height 撑开 */
+.pcol,.cell { min-height:0; }
 .blk { border-radius:10px; padding:7px 4px; position:relative; }
 .blk .bn { font-weight:500; line-height:1.5; }
 .blk .br,.blk .bt { line-height:1.45; }
@@ -139,19 +140,19 @@ select,textarea { color:var(--text); background:var(--field); max-width:100%; }
 .schedule-head h1 { margin:0; letter-spacing:-.035em; }
 .schedule-head .icon-btn { border:0; background:var(--card); color:var(--accent); }
 .schedule-add { font-size:1.6rem; font-weight:400; }
-.schedule-date { margin:3px 0 18px; color:var(--sub); font-size:var(--note); }
-.course-summary { margin:0 0 12px; }
+
+.course-summary { margin:0 0 8px; }
 .schedule-hero {
-  width:100%; display:grid; text-align:start; border:0; border-radius:22px;
-  padding:19px 20px 14px; color:#fff; background-color:var(--hero);
+  width:100%; display:grid; text-align:start; border:0; border-radius:18px;
+  padding:12px 16px 10px; color:#fff; background-color:var(--hero);
   background-image:radial-gradient(circle at 89% 15%,transparent 0 64px,#ffffff20 65px,transparent 66px 92px,#ffffff0a 93px 116px,transparent 117px);
   cursor:pointer; font-weight:400;
 }
 .schedule-hero .hero-label,.schedule-hero .hero-foot { font-size:.78rem; }
-.schedule-hero .hero-name { margin:10px 0 6px; font-size:1.55rem; font-weight:700; line-height:1.25; }
-.schedule-hero .hero-line { line-height:1.5; font-size:.84rem; }
-.schedule-hero .hero-foot { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; border-top:1px solid #ffffff45; margin-top:14px; padding-top:10px; }
-.schedule-week { justify-content:space-between; margin:4px 0 0; }
+.schedule-hero .hero-name { margin:6px 0 3px; font-size:1.18rem; font-weight:700; line-height:1.2; }
+.schedule-hero .hero-line { line-height:1.4; font-size:.78rem; display:inline; }
+.schedule-hero .hero-foot { display:flex; gap:8px; flex-wrap:wrap; justify-content:space-between; border-top:1px solid #ffffff45; margin-top:8px; padding-top:7px; }
+.schedule-week { justify-content:space-between; margin:2px 0 0; }
 .schedule-week button { background:transparent; box-shadow:none; border:0; min-width:44px; font-size:1.2rem; }
 .schedule-week .week-current { font-size:1rem; color:var(--text); font-weight:650; }
 .week-current small { color:var(--sub); font-size:.76rem; font-weight:400; }

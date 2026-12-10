@@ -174,27 +174,26 @@ try {
   await check('official services work without binding; returning refreshes only the opened card',async()=>{
     const routes=['/qzBills','/yxyBalance','/ujingWaterStats'];
     const statuses=['/qzStatus','/yxyStatus','/ujingStatus'];
-    const labels=['打开趣智小程序','打开易校园','打开 U净小程序'];
+    // 趣智卡与 U净卡各有官方入口按钮（开阀 / 接水）；易校园卡按设计只保留「查看明细」
+    const shortcuts=[{label:'开阀',route:'/openAlipayMini',card:1},{label:null,route:null,card:2},{label:'接水',route:'/openAlipayMini',card:3}];
     for(const bound of [false,true]) {
       await evaluate(`for(const path of ${JSON.stringify(statuses)}) fixture.data[path].bound=${bound}`);
       await tab('services');
       for(const [i,route] of routes.entries()) {
-        const shortcut=card(i+1)+' footer button:last-child';
-        assert.equal(await evaluate(`document.querySelector('${shortcut}').textContent`),labels[i]);
+        const meta=shortcuts[i];
+        if(!meta.label) continue;
+        const shortcut=card(meta.card)+' footer button:last-child';
+        assert.equal(await evaluate(`document.querySelector('${shortcut}').textContent`),meta.label);
         await evaluate('fixture.calls.length=0');
         await click(shortcut);
         await evaluate('window.__serviceReturned()');
         await wait(`fixture.calls.some(c=>c.route==='${statuses[i]}')`);
         if(bound) await wait(`fixture.calls.some(c=>c.route==='${route}' && c.args.refresh)`);
         const calls=await evaluate('fixture.calls.map(c=>c.route)');
-        assert.deepEqual(calls,[i===1?'/openApp':'/openAlipayMini',statuses[i],...(bound?[route]:[])]);
+        assert.deepEqual(calls,[meta.route,statuses[i],...(bound?[route]:[])]);
         assert.ok(await evaluate('window.__serviceReturned === null'));
       }
     }
-    await evaluate("fixture.fail['/openApp']='missing'");
-    await click(card(2)+' footer button:last-child');
-    assert.ok(await evaluate("window.__serviceReturned === null && !!document.querySelector('#toast').textContent"));
-    await evaluate("delete fixture.fail['/openApp']");
   });
   await check('low balance reminders are independently opt-in',async()=>{
     await tab('me'); await click('#goMsgSettings');
