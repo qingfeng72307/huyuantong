@@ -1,13 +1,14 @@
 {
   "name": "湖院通",
-  "version": "1.8.3",
-  "code": 92,
-  "size": 2650029,
-  "sha256": "30e87cbd968c8212f33b7c68966df8ee7f0cd3e3c2bbbf1488858ce4b9e9be38",
-  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.8.3.apk",
+  "version": "1.9.0",
+  "code": 93,
+  "size": 2651053,
+  "sha256": "6be880e8dc3bfa5a774e8f87dd7a17b812e140227f93bae88461c7866ce7b094",
+  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.9.0.apk",
   "notes": [
-    "课表完全回到 1.7.0：七天全显、彩色渐变课块、节次栏显示起止时间、可上下滚动",
-    "恢复左右滑动切换周（上一版失效的原因已修：滑动状态变量声明丢失）",
-    "服务页顺序：趣智 · 钱包 → U净 · 今日饮水 → 易校园 · 宿舍水电"
+    "新增：一键教评（工作台 → 一键教评）",
+    "自动读取待评课程，每题选最高档分并一键提交，评语可留空",
+    "支持单门评价或全部一键提交，已提交的课程有标记",
+    "提交前会二次确认（提交后不可修改）"
   ]
 }

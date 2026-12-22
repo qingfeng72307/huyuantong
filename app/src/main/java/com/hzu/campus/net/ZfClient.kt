@@ -453,6 +453,193 @@ class ZfClient {
         } ?: emptyList()
     }
 
+
+    // ---------------- 教学评价（一键教评） ----------------
+
+    /** 待评价课程 */
+    data class EvalCourse(
+        val jxbId: String,
+        val kchId: String,
+        val jghId: String,
+        val xsdm: String,
+        val tjzt: String,
+        val sfcjlrjs: String,
+        val courseName: String,
+        val teacher: String,
+        val className: String,
+        val status: String
+    )
+
+    /** 拉取待评价课程列表（tjzt: -1 未评 / 0 已保存未提交 / 1 已提交） */
+    fun fetchEvalList(): List<EvalCourse> {
+        val j = postJson(
+            "/jwglxt/xspjgl/xspj_cxXspjIndex.html?doType=query&gnmkdm=N401605",
+            mapOf(
+                "_search" to "false", "nd" to "1",
+                "queryModel.showCount" to "100", "queryModel.currentPage" to "1"
+            )
+        )
+        return (j["items"] as? JsonArray ?: JsonArray(emptyList())).mapNotNull { e ->
+            runCatching {
+                val o = e.jsonObject
+                EvalCourse(
+                    jxbId = o.str("jxb_id") ?: return@runCatching null,
+                    kchId = o.str("kch_id") ?: "",
+                    jghId = o.str("jgh_id") ?: "",
+                    xsdm = o.str("xsdm") ?: "01",
+                    tjzt = o.str("tjzt") ?: "-1",
+                    sfcjlrjs = o.str("sfcjlrjs") ?: "1",
+                    courseName = o.str("kcmc") ?: "",
+                    teacher = o.str("jzgmc") ?: "",
+                    className = o.str("jxbmc") ?: "",
+                    status = o.str("tjztmc") ?: ""
+                )
+            }.getOrNull()
+        }
+    }
+
+    /**
+     * 一键教评：对全部未提交课程，每题选最高档分并提交。
+     * 返回 (成功数, 失败数, 失败课程名列表)。
+     */
+    fun submitAllEvaluations(): Triple<Int, Int, List<String>> {
+        val list = fetchEvalList().filter { it.tjzt != "1" }
+        var ok = 0
+        val failed = mutableListOf<String>()
+        for (c in list) {
+            val success = runCatching { submitOneEvaluation(c) }.getOrElse { false }
+            if (success) ok++ else failed.add(c.courseName)
+        }
+        return Triple(ok, failed.size, failed)
+    }
+
+    /** 提交单门课程的评价（全部选最高分 + 评语留空/可选） */
+    fun submitOneEvaluation(c: EvalCourse, remark: String = ""): Boolean {
+        val query = "?gnmkdm=N401605&" + listOf(
+            "jxb_id" to c.jxbId, "kch_id" to c.kchId, "xsdm" to c.xsdm,
+            "jgh_id" to c.jghId, "tjzt" to c.tjzt, "sfcjlrjs" to c.sfcjlrjs
+        ).joinToString("&") { "${it.first}=${java.net.URLEncoder.encode(it.second, "UTF-8")}" }
+
+        val html = getHtml("/jwglxt/xspjgl/xspj_cxXspjDisplay.html" + query)
+
+        // xspj-body 的 data-* 配置
+        val bodyAttrs = Regex("<div[^>]*\\bxspj-body\\b[^>]*>").find(html)?.value ?: ""
+        fun bodyAttr(n: String) = Regex("$n=\"([^\"]*)\"").find(bodyAttrs)?.groupValues?.get(1) ?: ""
+
+        val form = LinkedHashMap<String, String>()
+        form["ztpjbl"] = bodyAttr("data-ztpjbl").ifBlank { "100" }
+        form["jszdpjbl"] = bodyAttr("data-jszdpjbl").ifBlank { "0" }
+        form["xykzpjbl"] = bodyAttr("data-xykzpjbl").ifBlank { "0" }
+        form["jxb_id"] = bodyAttr("data-jxb_id").ifBlank { c.jxbId }
+        form["kch_id"] = bodyAttr("data-kch_id").ifBlank { c.kchId }
+        form["jgh_id"] = bodyAttr("data-jgh_id").ifBlank { c.jghId }
+        form["xsdm"] = bodyAttr("data-xsdm").ifBlank { c.xsdm }
+        form["tjzt"] = "1"
+        form["sfbhmgc"] = "0"
+
+        // 每个评价模板（panel-pjdx）
+        val panelStarts = Regex("<div class=\"[^\"]*\\bpanel-pjdx\\b").findAll(html)
+            .map { it.range.first }.toList() + html.length
+
+        var mi = 0
+        var scored = 0
+        for (idx in 0 until panelStarts.size - 1) {
+            val blk = html.substring(panelStarts[idx], panelStarts[idx + 1])
+            val pmb = attrOf(blk, "data-pjmbmcb_id")
+            if (pmb.isBlank()) continue
+            form["modelList[$mi].pjmbmcb_id"] = pmb
+            form["modelList[$mi].pjmbmc"] = attrOf(blk, "data-pjmbmc")
+            form["modelList[$mi].pjdxdm"] = attrOf(blk, "data-pjdxdm").ifBlank { "01" }
+            form["modelList[$mi].fxzgf"] = attrOf(blk, "data-fxzgf")
+            form["modelList[$mi].py"] = remark
+            form["modelList[$mi].xspfb_id"] = attrOf(blk, "data-xspfb_id")
+            form["modelList[$mi].sfbhmgc"] = "0"
+
+            val tableStarts = Regex("<table[^>]*\\btable-xspj\\b").findAll(blk)
+                .map { it.range.first }.toList() + blk.length
+            var j = 0
+            for (ti in 0 until tableStarts.size - 1) {
+                val tb = blk.substring(tableStarts[ti], tableStarts[ti + 1])
+                val tzb = attrOf(tb, "data-pjzbxm_id")
+                if (tzb.isBlank()) continue
+                form["modelList[$mi].xspjList[$j].pjzbxm_id"] = tzb
+
+                val trStarts = Regex("<tr[^>]*\\btr-xspj\\b").findAll(tb)
+                    .map { it.range.first }.toList() + tb.length
+                var k = 0
+                for (ri in 0 until trStarts.size - 1) {
+                    val tr = tb.substring(trStarts[ri], trStarts[ri + 1])
+                    val rzb = attrOf(tr, "data-pjzbxm_id")
+                    val rpf = attrOf(tr, "data-pfdjdmb_id")
+                    if (rzb.isBlank() || rpf.isBlank()) continue
+
+                    // 选 data-dyf 最大的选项
+                    var bestId = ""
+                    var bestScore = -1.0
+                    Regex("<input[^>]*type=\"radio\"[^>]*>").findAll(tr).forEach { m ->
+                        val tag = m.value
+                        val dy = attrOf(tag, "data-dyf")
+                        val dx = attrOf(tag, "data-pfdjdmxmb_id")
+                        if (dy.isNotBlank() && dx.isNotBlank()) {
+                            val v = dy.toDoubleOrNull() ?: return@forEach
+                            if (v > bestScore) { bestScore = v; bestId = dx }
+                        }
+                    }
+                    if (bestId.isNotBlank()) {
+                        val base = "modelList[$mi].xspjList[$j].childXspjList[$k]"
+                        form["$base.pjzbxm_id"] = rzb
+                        form["$base.pfdjdmb_id"] = rpf
+                        form["$base.zsmbmcb_id"] = attrOf(tr, "data-zsmbmcb_id")
+                        form["$base.pfdjdmxmb_id"] = bestId
+                        k++; scored++
+                    }
+                }
+                j++
+            }
+            form["modelList[$mi].pjzt"] = "1"
+            mi++
+        }
+        if (scored == 0) return false
+
+        val resp = postForm("/jwglxt/xspjgl/xspj_tjXspj.html", form)
+        return resp.contains("成功") && !resp.contains("失败")
+    }
+
+    private fun attrOf(s: String, name: String): String =
+        Regex(name + "=\"([^\"]*)\"").find(s)?.groupValues?.get(1) ?: ""
+
+    /** GET 页面 HTML（复用会话与错误分流） */
+    private fun getHtml(pathWithQuery: String): String {
+        val resp = req(
+            Request.Builder().url(BASE + pathWithQuery)
+                .header("User-Agent", UA)
+                .header("Referer", "$BASE/jwglxt/xspjgl/xspj_cxXspjIndex.html?gnmkdm=N401605")
+                .get().build()
+        )
+        if (resp.code == 901) throw ZfException(ZfException.Kind.AUTH, "登录已过期，请重新登录")
+        val text = resp.use { it.body?.string() ?: "" }
+        if (text.contains("login_slogin") || text.contains("name=\"yhm\"")) {
+            throw ZfException(ZfException.Kind.AUTH, "登录已过期，请重新登录")
+        }
+        return text
+    }
+
+    /** POST 表单，返回纯文本响应（教评接口返回 "提交成功!" 这类字符串） */
+    private fun postForm(path: String, form: Map<String, String>): String {
+        val fb = FormBody.Builder()
+        form.forEach { (k, v) -> fb.add(k, v) }
+        val resp = req(
+            Request.Builder().url(BASE + path)
+                .header("User-Agent", UA)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .header("Referer", "$BASE/jwglxt/xspjgl/xspj_cxXspjIndex.html?gnmkdm=N401605")
+                .post(fb.build()).build()
+        )
+        if (resp.code == 901) throw ZfException(ZfException.Kind.AUTH, "登录已过期，请重新登录")
+        if (resp.code >= 500) throw ZfException(ZfException.Kind.SERVER, "教务系统错误 ${resp.code}")
+        return resp.use { it.body?.string() ?: "" }
+    }
+
     // ---------------- 工具 ----------------
 
     private fun parseInputs(html: String): Map<String, String> {

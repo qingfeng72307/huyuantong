@@ -94,6 +94,8 @@ class Bridge(private val ctx: Context, private val web: WebView) {
                         "/timetable" -> timetable(body)
                         "/grades" -> grades(body)
                         "/exams" -> exams(body)
+                        "/evalList" -> evalList()
+                        "/evalSubmit" -> evalSubmit(body)
                         "/sync" -> syncAll()
                         "/autoSync" -> autoSync()
                         "/msgSettings" -> msgSettings(body)
@@ -304,6 +306,47 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         CredStore.gradesCache = json
         CredStore.gradesCacheAt = System.currentTimeMillis()
         return json.dropLast(1) + ",\"cachedAt\":" + CredStore.gradesCacheAt + "}"
+    }
+
+
+    /** 一键教评：列出待评课程 */
+    private fun evalList(): String = withRelogin {
+        ensureSession()
+        val list = instance.fetchEvalList()
+        buildJsonObject {
+            put("items", JsonArray(list.map { c ->
+                buildJsonObject {
+                    put("jxbId", c.jxbId); put("kchId", c.kchId); put("jghId", c.jghId)
+                    put("xsdm", c.xsdm); put("tjzt", c.tjzt); put("sfcjlrjs", c.sfcjlrjs)
+                    put("courseName", c.courseName); put("teacher", c.teacher)
+                    put("className", c.className); put("status", c.status)
+                }
+            }))
+            put("pending", list.count { it.tjzt != "1" })
+        }.toString()
+    }
+
+    /** 一键教评：提交全部（或指定的单门） */
+    private fun evalSubmit(body: String): String = withRelogin {
+        ensureSession()
+        val o = if (body.isBlank()) JsonObject(emptyMap())
+        else Json.parseToJsonElement(body).jsonObject
+        val one = o["jxbId"]?.jsonPrimitive?.contentOrNull
+        val remark = o["remark"]?.jsonPrimitive?.contentOrNull ?: ""
+        if (one != null) {
+            val all = instance.fetchEvalList()
+            val c = all.firstOrNull { it.jxbId == one }
+                ?: throw IllegalArgumentException("课程不存在或已提交")
+            val ok = instance.submitOneEvaluation(c, remark)
+            buildJsonObject { put("ok", ok); put("done", if (ok) 1 else 0); put("failed", if (ok) 0 else 1) }
+                .toString()
+        } else {
+            val (done, failed, names) = instance.submitAllEvaluations()
+            buildJsonObject {
+                put("done", done); put("failed", failed)
+                put("failedNames", JsonArray(names.map { JsonPrimitive(it) }))
+            }.toString()
+        }
     }
 
     internal fun exams(body: String): String {

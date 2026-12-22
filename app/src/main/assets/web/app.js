@@ -854,6 +854,102 @@
 
   // ---------------- 工作台 ----------------
 
+  /** 一键教评：列出待评课程并一键提交（每题自动选最高档） */
+  function drawTeachEval() {
+    subPage = 'eval';
+    var p = page(); p.innerHTML = '';
+    p.appendChild(el(
+      '<div class="head">' +
+        '<button class="icon-btn" id="backBtn" aria-label="返回">' +
+          '<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>' +
+        '</button>' +
+        '<h1 style="font-size:19px">一键教评</h1>' +
+      '</div>'
+    ));
+    document.getElementById('backBtn').onclick = function () { drawWorkbench(); };
+
+    var card = el('<div class="card"><p class="sub">正在读取待评价课程…</p></div>');
+    p.appendChild(card);
+
+    function render(d) {
+      var items = d.items || [];
+      var pending = d.pending || 0;
+      p.removeChild(card);
+      card = el('<div class="card"></div>');
+      p.appendChild(card);
+
+      if (!items.length) {
+        card.innerHTML = '<p class="sub">教务系统里没有评教任务，或你的账号尚未开放评教。</p>' +
+          '<div class="hintbox" style="margin-top:12px">评教通常在每学期末开放，请留意教务通知。</div>';
+        return;
+      }
+
+      var head = el(
+        '<div style="margin-bottom:12px">' +
+          '<div style="font-weight:700;font-size:15px;margin-bottom:4px">共 ' + items.length + ' 门课 · 待评 ' + pending + ' 门</div>' +
+          '<div class="sub" style="font-size:12px">一键提交会在每道题选最高档评价，评语可留空；提交后不可修改。</div>' +
+        '</div>'
+      );
+      card.appendChild(head);
+
+      if (pending > 0) {
+        var btn = el('<button class="btn" id="evalAll">一键评价全部（' + pending + ' 门）</button>');
+        card.appendChild(btn);
+        btn.onclick = function () {
+          if (!confirm('将对 ' + pending + ' 门未评课程全部打最高分并提交，提交后无法修改。确定继续？')) return;
+          btn.disabled = true; btn.textContent = '正在提交…';
+          api('/evalSubmit', {}).then(function (r) {
+            toast('完成：成功 ' + r.done + ' 门' + (r.failed ? '，失败 ' + r.failed + ' 门' : ''));
+            drawTeachEval();
+          }).catch(function (e) {
+            toast(e.message || '提交失败');
+            btn.disabled = false; btn.textContent = '一键评价全部（' + pending + ' 门）';
+          });
+        };
+      }
+
+      var list = el('<div style="margin-top:14px"></div>');
+      card.appendChild(list);
+      var days = { '1': '已提交' };
+      items.forEach(function (c) {
+        var done = c.tjzt === '1';
+        var row = el(
+          '<div class="row">' +
+            '<div class="main">' +
+              '<div class="t1">' + esc(c.courseName) + '</div>' +
+              '<div class="t2">' + esc(c.teacher || '') + (c.className ? ' · ' + esc(c.className) : '') + '</div>' +
+            '</div>' +
+            (done
+              ? '<span class="badge dim">已提交</span>'
+              : '<button class="mini-btn" data-jxb="' + esc(c.jxbId) + '">评价</button>') +
+          '</div>'
+        );
+        list.appendChild(row);
+      });
+      list.querySelectorAll('[data-jxb]').forEach(function (b) {
+        b.onclick = function () {
+          var jxb = this.dataset.jxb;
+          this.disabled = true; this.textContent = '提交中…';
+          var self = this;
+          api('/evalSubmit', { jxbId: jxb }).then(function (r) {
+            toast(r.ok ? '已提交' : '提交失败');
+            drawTeachEval();
+          }).catch(function (e) {
+            toast(e.message || '提交失败');
+            self.disabled = false; self.textContent = '评价';
+          });
+        };
+      });
+    }
+
+    api('/evalList', {}).then(render).catch(function (e) {
+      card.innerHTML = '<p class="sub">' + esc(e.message || '读取失败') + '</p>' +
+        '<button class="btn" id="evRetry" style="margin-top:10px">重试</button>';
+      var r = card.querySelector('#evRetry');
+      if (r) r.onclick = function () { drawTeachEval(); };
+    });
+  }
+
   function drawWorkbench() {
     var p = page(); p.innerHTML = '';
     p.appendChild(el('<div class="head"><h1>工作台</h1></div>'));
@@ -873,6 +969,20 @@
       if (bar2) bar2.className = 'netbar warn';
       if (bar2) bar2.textContent = '网络状态未知';
     });
+
+    // 一键教评（教务期中/期末学生评教）
+    var evalCard = el(
+      '<div class="card">' +
+        '<div class="row linkrow" id="goTeachEval" style="border:0">' +
+          '<div class="semoji">⭐</div>' +
+          '<div class="main"><div class="t1">一键教评</div>' +
+            '<div class="t2" id="evalHint">点击查看待评价课程</div></div>' +
+          '<div class="chev">›</div>' +
+        '</div>' +
+      '</div>'
+    );
+    p.appendChild(evalCard);
+    document.getElementById('goTeachEval').onclick = function () { drawTeachEval(); };
 
     // 校内网站（aTrust 置顶）
     var siteCard = el('<div class="card"></div>');
@@ -3428,7 +3538,7 @@
    * 在一级页时返回 false，原生再决定是否退 App。
    */
   window.__back = function () {
-    if (subPage === 'accounts' || subPage === 'termset' || subPage === 'courses' || subPage === 'qz' || subPage === 'msgset' || subPage === 'ujing') {
+    if (subPage === 'accounts' || subPage === 'termset' || subPage === 'courses' || subPage === 'qz' || subPage === 'msgset' || subPage === 'ujing' || subPage === 'eval') {
       drawMe();
       return true;
     }
