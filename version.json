@@ -1,14 +1,12 @@
 {
   "name": "湖院通",
-  "version": "1.9.0",
-  "code": 93,
-  "size": 2651053,
-  "sha256": "6be880e8dc3bfa5a774e8f87dd7a17b812e140227f93bae88461c7866ce7b094",
-  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.9.0.apk",
+  "version": "1.9.1",
+  "code": 94,
+  "size": 2651037,
+  "sha256": "a190d491fc9287e3db28b6a109308ffe595b0f9318cb2d71aabfd52f325310c5",
+  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.9.1.apk",
   "notes": [
-    "新增：一键教评（工作台 → 一键教评）",
-    "自动读取待评课程，每题选最高档分并一键提交，评语可留空",
-    "支持单门评价或全部一键提交，已提交的课程有标记",
-    "提交前会二次确认（提交后不可修改）"
+    "一键教评入口并入工作台原有站点列表（不再单独一张卡片）",
+    "点击工作台的「一键教评」直接进入 App 内提交页面"
   ]
 }

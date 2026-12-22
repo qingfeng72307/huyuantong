@@ -970,20 +970,6 @@
       if (bar2) bar2.textContent = '网络状态未知';
     });
 
-    // 一键教评（教务期中/期末学生评教）
-    var evalCard = el(
-      '<div class="card">' +
-        '<div class="row linkrow" id="goTeachEval" style="border:0">' +
-          '<div class="semoji">⭐</div>' +
-          '<div class="main"><div class="t1">一键教评</div>' +
-            '<div class="t2" id="evalHint">点击查看待评价课程</div></div>' +
-          '<div class="chev">›</div>' +
-        '</div>' +
-      '</div>'
-    );
-    p.appendChild(evalCard);
-    document.getElementById('goTeachEval').onclick = function () { drawTeachEval(); };
-
     // 校内网站（aTrust 置顶）
     var siteCard = el('<div class="card"></div>');
     p.appendChild(siteCard);
@@ -1022,15 +1008,19 @@
     var extra = [];
     native('/sites').then(function (d) {
       (extra.concat(d.items || [])).forEach(function (s) {
+        // 「一键教评」改为 App 内直连（不再打开网页版）
+        var isEval = (s.name || '').indexOf('一键教评') >= 0;
+        var desc = isEval ? '自动读取待评课程并一键提交' : s.desc;
         var row = el(
           '<div class="row linkrow">' +
             '<div class="semoji">' + s.emoji + '</div>' +
             '<div class="main"><div class="t1">' + esc(s.name) + '</div>' +
-              '<div class="t2">' + esc(s.desc) + '</div></div>' +
+              '<div class="t2">' + esc(desc) + '</div></div>' +
             '<div class="chev">›</div>' +
           '</div>'
         );
         row.onclick = function () {
+          if (isEval) { drawTeachEval(); return; }
           native('/openSite', { url: s.url, title: s.name })
             .catch(function (e) { toast(e.message); });
         };
