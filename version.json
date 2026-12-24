@@ -1,13 +1,13 @@
 {
   "name": "湖院通",
-  "version": "1.10.1",
-  "code": 96,
-  "size": 2652253,
-  "sha256": "dad049ae2ebe37b271f27cd5f3de4918e1f1ebeca4dbdc548d74676875328da2",
-  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.10.1.apk",
+  "version": "1.10.2",
+  "code": 97,
+  "size": 2652493,
+  "sha256": "d979e88099fe1a4382900f59dcd837eda6c30dac4debe39ef60fbb9f06dc2e72",
+  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.10.2.apk",
   "notes": [
-    "每个学期各自保存一次开学日期（各学期开学时间不同）",
-    "学期周数默认 18 周",
-    "未确认开学日期时课表明确提示「学期待确认」并提供设置入口，不再误显示「第 1 周」"
+    "修复：切换学期后课表日期仍按今天显示的问题",
+    "课表日期现在严格按「所选学期开学日」计算：开学日所在那周就是第 1 周",
+    "未来学期默认显示第 1 周（开学那周），不再显示今天所在周"
   ]
 }

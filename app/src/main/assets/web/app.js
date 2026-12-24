@@ -302,7 +302,9 @@
 
     function drawSchedule() {
     var p = page();
-    var w = state.week == null ? currentWeek() : state.week;
+    var aw = actualWeek();                       // 真实当前周（未开学期可能 <= 0）
+    var curWeekShown = aw >= 1 ? aw : 1;         // 未来学期默认显示第 1 周（开学那周）
+    var w = state.week == null ? curWeekShown : state.week;
     var MW = maxWeek();
 
     p.innerHTML = '';
@@ -364,16 +366,25 @@
 
     // 网格：显式 12 行，表头占第 1 行
     var cols = ['一', '二', '三', '四', '五', '六', '日'];
-    var twd = todayWeekday(), curW = currentWeek();
+    var twd = todayWeekday();
     var PD = PERIODS;
-    // 本周 7 天的真实日期（从周一开始）
+    // 🔴 日期必须按「学期开学周一 + (w-1)*7」推算，而不是今天：
+    //    这样切到三月开学的下学期，第 1 周就显示 3 月 1 日那周，而不是今天这周。
     var weekDates = [];
     (function () {
-      var mon = new Date(); mon.setHours(0, 0, 0, 0);
-      var dow = mon.getDay() === 0 ? 7 : mon.getDay();
-      mon.setDate(mon.getDate() - (dow - 1));
+      var base = null;
+      if (TERM_START && (state.status && state.status.termConfirmed)) {
+        base = new Date(TERM_START + 'T00:00:00+08:00');   // 学期第一周的周一
+        if (isNaN(base.getTime())) base = null;
+      }
+      if (!base) {
+        // 未确认学期：退回按今天所在周（仅作占位）
+        base = new Date(); base.setHours(0, 0, 0, 0);
+        var dow = base.getDay() === 0 ? 7 : base.getDay();
+        base.setDate(base.getDate() - (dow - 1));
+      }
       for (var i = 0; i < 7; i++) {
-        var d = new Date(mon); d.setDate(mon.getDate() + i);
+        var d = new Date(base.getTime() + ((w - 1) * 7 + i) * 86400000);
         weekDates.push((d.getMonth() + 1) + '/' + d.getDate());
       }
     })();
@@ -383,15 +394,9 @@
     // 表头行：星期 + 日期（显示当前查看的那一周，非本周时日期偏移）
     html += '<div class="dhead"></div>';
     for (var i = 0; i < 7; i++) {
-      var isToday = (w === curW && (i + 1) === twd);
-      var offset = (w - curW) * 7;
+      // 只有「显示的就是真实当前周」时才标今天（未来学期不会误标）
+      var isToday = (aw >= 1 && w === aw && (i + 1) === twd);
       var dateStr = weekDates[i];
-      if (offset !== 0) {
-        var dd = new Date(); dd.setHours(0, 0, 0, 0);
-        var dow0 = dd.getDay() === 0 ? 7 : dd.getDay();
-        dd.setDate(dd.getDate() - (dow0 - 1) + i + offset);
-        dateStr = (dd.getMonth() + 1) + '/' + dd.getDate();
-      }
       html += '<div class="dhead' + (isToday ? ' today' : '') + '" ' +
               'style="grid-column:' + (i + 2) + ';grid-row:1">' +
               '<b>' + cols[i] + '</b><i>' + dateStr + '</i></div>';
@@ -402,11 +407,11 @@
     for (var per = 1; per <= 12; per++) {
       var row = per + 1;
       var t = PD[per - 1];
-      var nowCls = (per === np && w === curW && twd === todayWeekday()) ? ' nowp' : '';
+      var nowCls = (per === np && aw >= 1 && w === aw && twd === todayWeekday()) ? ' nowp' : '';
       html += '<div class="pcol' + nowCls + '" style="grid-column:1;grid-row:' + row + '">' +
               '<b>' + per + '</b><i>' + t.s + '</i><i>' + t.e + '</i></div>';
       for (var d = 1; d <= 7; d++) {
-        var isT = (w === curW && d === twd);
+        var isT = (aw >= 1 && w === aw && d === twd);
         html += '<div class="cell' + (isT ? ' today' : '') + '" ' +
                 'style="grid-column:' + (d + 1) + ';grid-row:' + row + '"></div>';
       }
@@ -429,7 +434,7 @@
 
       var c = colorFor(s.courseName);
       // 正在上的课：今天 + 当前周 + 当前节次在该课范围内
-      var isLive = (w === curW && s.weekday === twd &&
+      var isLive = (aw >= 1 && w === aw && s.weekday === twd &&
                     np >= s.start && np <= s.end);
       var blk = document.createElement('div');
       blk.className = 'blk' + (isLive ? ' live' : '');
