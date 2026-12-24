@@ -3323,6 +3323,76 @@
     document.getElementById('backBtn').onclick = function () { drawMe(); };
     subPage = 'termset';
 
+    // ---- 切换学期（看下学期 / 上学期） ----
+    var st2 = state.status || {};
+    var selXnm = st2.selectedXnm || '';
+    var selXqm = st2.selectedXqm || '';
+    var termLabel = function (xnm, xqm) {
+      var y = parseInt(xnm, 10);
+      var n = (xqm === '3') ? '第一学期' : '第二学期';
+      return (isNaN(y) ? xnm : (y + '-' + (y + 1))) + ' 学年 · ' + n;
+    };
+    var termCard = el(
+      '<div class="card">' +
+        '<h2>当前查看学期</h2>' +
+        '<div class="row" style="border:0;padding-top:0">' +
+          '<div class="main"><div class="t1" id="termNow">' +
+            (selXnm ? esc(termLabel(selXnm, selXqm)) : '跟随当前学期') +
+          '</div><div class="t2" id="termNowSub">' +
+            (selXnm ? '手动指定 · 可在下方切换' : '系统自动判断（按日期）') +
+          '</div></div>' +
+        '</div>' +
+        '<button class="btn ghost" id="btnSwitchTerm" style="margin-top:4px">切换学期</button>' +
+      '</div>'
+    );
+    p.appendChild(termCard);
+    document.getElementById('btnSwitchTerm').onclick = function () {
+      api('/termOptions', {}).then(function (o) {
+        var items = o.items || [];
+        var mask = el(
+          '<div style="position:fixed;inset:0;background:var(--scrim);z-index:220;display:flex;align-items:flex-end">' +
+            '<div style="background:var(--card);width:100%;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-height:86vh;overflow-y:auto">' +
+              '<h2 style="margin:0 0 4px;font-size:18px">切换学期</h2>' +
+              '<p class="sub" style="margin:0 0 14px">选择要查看的学期，课表/成绩/考试会按该学期加载。</p>' +
+              '<div id="termList"></div>' +
+              '<button class="btn ghost" id="termCancel" style="margin-top:12px">取消</button>' +
+            '</div></div>'
+        );
+        document.body.appendChild(mask);
+        mask.querySelector('#termCancel').onclick = function () { mask.remove(); };
+        mask.onclick = function (e) { if (e.target === mask) mask.remove(); };
+        var listEl = mask.querySelector('#termList');
+
+        function pick(xnm, xqm, label, isCurrent) {
+          var row = el(
+            '<div class="row linkrow" style="cursor:pointer">' +
+              '<div class="main"><div class="t1">' + esc(label) + '</div>' +
+                '<div class="t2">' + (xnm === selXnm && xqm === selXqm ? '当前选中' : (isCurrent ? '系统当前学期' : '')) + '</div></div>' +
+              '<div class="chev">›</div>' +
+            '</div>'
+          );
+          row.onclick = function () {
+            mask.remove();
+            toast('正在切换…');
+            api('/selectTerm', { xnm: xnm, xqm: xqm }).then(function () {
+              state.tt = null; state.grades = null; state.exams = null;
+              loadStatus().then(function () {
+                toast('已切换到 ' + label + '，请确认开学日期');
+                drawTermSettings();
+              });
+            }).catch(function (e) { toast(e.message || '切换失败'); });
+          };
+          listEl.appendChild(row);
+        }
+
+        // 系统当前学期（跟随）
+        pick('', '', '跟随当前学期（' + termLabel(o.currentXnm, o.currentXqm) + '）', true);
+        items.forEach(function (it) {
+          pick(it.xnm, it.xqm, it.label, it.xnm === o.currentXnm && it.xqm === o.currentXqm);
+        });
+      }).catch(function (e) { toast(e.message || '读取学期列表失败'); });
+    };
+
     var card = el(
       '<div class="card">' +
         '<div class="field"><label>开学时间（选开学第一周的任意一天，自动对齐到那一周）</label>' +
@@ -3334,9 +3404,10 @@
           '保存后课表「第几周」立即生效。' +
           '请按校历确认第一周；确认前暂停上课提醒，后续同步不会覆盖已确认的日期和周数。' +
         '</div>' +
-        '<p class="muted" style="margin-top:14px">当前学期起始：' +
+        '<p class="muted" style="margin-top:14px">学期起始：' +
           esc(st.termStart || '未设置') + (st.termConfirmed ? '（已确认）' : '（待确认）') + ' · 共 ' + (st.termWeeks || 19) + ' 周 · 今天是第 ' +
           currentWeek() + ' 周</p>' +
+        (selXnm ? '<p class="muted" style="margin-top:6px">⚠️ 当前正在查看：' + esc(termLabel(selXnm, selXqm)) + '（非系统当前学期，上课提醒已暂停）</p>' : '') +
       '</div>'
     );
     p.appendChild(card);

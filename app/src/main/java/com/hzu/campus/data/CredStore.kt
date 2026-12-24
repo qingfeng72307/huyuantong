@@ -57,6 +57,25 @@ object CredStore {
         get() = prefs.getBoolean("term_confirmed", false)
         set(v) = prefs.edit().putBoolean("term_confirmed", v).apply()
 
+    /**
+     * 用户手动选择的学期（学年 xnm + 学期 xqm）。
+     * 为空 = 跟随系统当前学期（SyncPolicy 自动推算）。
+     * 设置后课表 / 成绩 / 考试都按这个学期请求，实现「看下学期 / 看上学期」。
+     */
+    var selectedXnm: String?
+        get() = prefs.getString("selected_xnm", null)
+        set(v) = prefs.edit().putString("selected_xnm", v).apply()
+
+    var selectedXqm: String?
+        get() = prefs.getString("selected_xqm", null)
+        set(v) = prefs.edit().putString("selected_xqm", v).apply()
+
+    /** 当前生效的学期 key（"xnm-xqm"），供各处判断是否换学期 */
+    fun effectiveTermKey(): String {
+        val t = com.hzu.campus.data.SyncPolicy.term(System.currentTimeMillis())
+        return (selectedXnm ?: t.year) + "-" + (selectedXqm ?: t.code)
+    }
+
     /** Separate from official data; kept locally when unbinding, like the existing editor. */
     var customCourses: String?
         get() = prefs.getString("custom_courses_v2", null)
@@ -176,6 +195,12 @@ object CredStore {
     var timetableCacheAt: Long
         get() = prefs.getLong("tt_cache_at", 0L)
         set(v) = prefs.edit().putLong("tt_cache_at", v).apply()
+
+    /** 按学期 key 缓存课表（切换学期后能立刻读回，不必每次联网） */
+    fun termCache(key: String): String? = prefs.getString("tt_cache_$key", null)
+    fun saveTermCache(key: String, json: String) {
+        prefs.edit().putString("tt_cache_$key", json).apply()
+    }
 
     /** 成绩缓存 */
     var gradesCache: String?

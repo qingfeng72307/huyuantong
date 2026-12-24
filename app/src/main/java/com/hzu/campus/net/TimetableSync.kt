@@ -12,8 +12,9 @@ object TimetableSync {
         if (!CredStore.isBound()) throw ZfClient.ZfException(ZfClient.ZfException.Kind.AUTH, "请先绑定教务账号")
         client.setCookie(CredStore.zfCookie ?: "")
         val term = SyncPolicy.term(System.currentTimeMillis())
-        val xnm = o["xnm"]?.jsonPrimitive?.contentOrNull ?: term.year
-        val xqm = o["xqm"]?.jsonPrimitive?.contentOrNull ?: term.code
+        // 手动选中的学期优先（学期设置里切换）
+        val xnm = o["xnm"]?.jsonPrimitive?.contentOrNull ?: CredStore.selectedXnm ?: term.year
+        val xqm = o["xqm"]?.jsonPrimitive?.contentOrNull ?: CredStore.selectedXqm ?: term.code
         try {
             val tt = try { client.fetchTimetable(xnm, xqm) }
             catch (e: ZfClient.ZfException) {
@@ -72,6 +73,7 @@ object TimetableSync {
 
         // 把 UI JSON 存给桌面小组件离线用
         val uiJson = buildJsonObject {
+            put("termKey", tt.semesterCode)
             put("semester", "${tt.student.termName} 第${tt.student.termInYear}学期")
             put("student", buildJsonObject {
                 put("xh", tt.student.xh)
@@ -107,6 +109,7 @@ object TimetableSync {
             }))
         }
         TimetableCache.save(uiJson.toString())
+        CredStore.saveTermCache(tt.semesterCode, uiJson.toString())
         CredStore.raw.edit().putBoolean("timetable_auth_required", false).putString("timetable_sync_error", "")
             .putLong("timetable_sync_attempt_at", System.currentTimeMillis()).apply()
         ReminderScheduler.dataChanged(CampusApp.instance)

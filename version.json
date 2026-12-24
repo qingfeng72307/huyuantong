@@ -1,12 +1,14 @@
 {
   "name": "湖院通",
-  "version": "1.9.1",
-  "code": 94,
-  "size": 2651037,
-  "sha256": "a190d491fc9287e3db28b6a109308ffe595b0f9318cb2d71aabfd52f325310c5",
-  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.9.1.apk",
+  "version": "1.10.0",
+  "code": 95,
+  "size": 2651921,
+  "sha256": "d6fbb9a57eacee5b42e1de5bdb3aa7e0f6996b3a85e237da4cd29cc56d0f8276",
+  "apkUrl": "https://cnb.cool/qingfeng723/huyuantong/-/git/raw/master/dl/huyuantong-1.10.0.apk",
   "notes": [
-    "一键教评入口并入工作台原有站点列表（不再单独一张卡片）",
-    "点击工作台的「一键教评」直接进入 App 内提交页面"
+    "新增：手动切换学期（我的 → 学期设置 → 切换学期）",
+    "可查看下学期课表 / 回看上学期课表，课表按所选学期加载",
+    "各学期课表独立缓存，切回时秒开；切换后需重新确认开学日期",
+    "查看非当前学期时自动暂停上课提醒，避免误报"
   ]
 }

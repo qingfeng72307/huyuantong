@@ -24,6 +24,11 @@ object ReminderScheduler {
             manager.cancel(pi)
             CredStore.raw.edit().remove("reminder_next_at").putString("reminder_mode", "inactive").apply()
             ClassReminder.ensureChannel(ctx)
+            // 手动切到非当前学期（看下学期/上学期）时不排提醒，避免按错学期误报
+            val viewingOtherTerm = !CredStore.selectedXnm.isNullOrBlank() &&
+                (CredStore.selectedXnm + "-" + (CredStore.selectedXqm ?: "") !=
+                 com.hzu.campus.data.SyncPolicy.term(System.currentTimeMillis()).let { it.year + "-" + it.code })
+            if (viewingOtherTerm) return@synchronized
             if (!CredStore.reminderEnabled || !CredStore.termConfirmed || !ClassReminder.hasPermission(ctx)) return@synchronized
             ClassReminder.checkAndNotify(ctx)
             val now = System.currentTimeMillis()

@@ -107,6 +107,8 @@ class Bridge(private val ctx: Context, private val web: WebView) {
                         "/customCourses" -> customCourses(body)
                         "/customWorks" -> customWorks(body)
                         "/saveSettings" -> saveSettings(body)
+                        "/selectTerm" -> selectTerm(body)
+                        "/termOptions" -> termOptions()
                         "/cxStatus" -> cxStatusJson()
                         "/cxUnbind" -> { CredStore.cxCookie = null; CredStore.cxPassword = null; cx.setCookie(""); cxStatusJson() }
                         "/cxBind" -> cxBind(body)
@@ -188,6 +190,8 @@ class Bridge(private val ctx: Context, private val web: WebView) {
             put("termStart", CredStore.termStart ?: "")
             put("termConfirmed", CredStore.termConfirmed)
             put("termWeeks", CredStore.termWeeks)
+            put("selectedXnm", CredStore.selectedXnm ?: "")
+            put("selectedXqm", CredStore.selectedXqm ?: "")
             put("ttAt", CredStore.timetableCacheAt)
             put("gradesAt", CredStore.gradesCacheAt)
             put("examsAt", CredStore.examsCacheAt)
@@ -263,7 +267,11 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         val o: JsonObject = if (body.isBlank()) JsonObject(emptyMap())
         else Json.parseToJsonElement(body).jsonObject
         val refresh = o["refresh"]?.jsonPrimitive?.booleanOrNull ?: false
-        val cached = CredStore.timetableCache?.let { com.hzu.campus.data.CourseData.official(it).toString() }
+        val cached = CredStore.timetableCache
+            ?.takeIf { c -> runCatching {
+                (Json.parseToJsonElement(c).jsonObject["termKey"] as? JsonPrimitive)?.contentOrNull == CredStore.effectiveTermKey()
+            }.getOrDefault(true) }
+            ?.let { com.hzu.campus.data.CourseData.official(it).toString() }
         if (!refresh && cached != null) {
             return cached.dropLast(1) + ",\"cachedAt\":" + CredStore.timetableCacheAt + "}"
         }
@@ -1258,6 +1266,61 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         CredStore.termConfirmed = true
         com.hzu.campus.ui.ReminderScheduler.dataChanged(ctx)
         return statusJson()
+    }
+
+    /** 可选学期清单：往前往后各若干学年 × 两个学期 + 当前选中项 */
+    private fun termOptions(): String {
+        val now = com.hzu.campus.data.SyncPolicy.term(System.currentTimeMillis())
+        val curYear = now.year.toIntOrNull() ?: 2025
+        val list = ArrayList<JsonObject>()
+        for (y in (curYear - 2)..(curYear + 1)) {
+            list.add(buildJsonObject { put("xnm", y.toString()); put("xqm", "3"); put("label", "$y-${y + 1} 学年 · 第一学期") })
+            list.add(buildJsonObject { put("xnm", y.toString()); put("xqm", "12"); put("label", "$y-${y + 1} 学年 · 第二学期") })
+        }
+        return buildJsonObject {
+            put("items", JsonArray(list))
+            put("selectedXnm", CredStore.selectedXnm ?: "")
+            put("selectedXqm", CredStore.selectedXqm ?: "")
+            put("currentXnm", now.year)
+            put("currentXqm", now.code)
+        }.toString()
+    }
+
+    /**
+     * 切换学期：body = {"xnm":"2026","xqm":"12"} 或 {} 表示跟随当前学期。
+     * 切换后立刻用该学期缓存（若有）返回课表，同时后台刷新。
+     */
+    private fun selectTerm(body: String): String = withRelogin {
+        val o = if (body.isBlank()) JsonObject(emptyMap()) else Json.parseToJsonElement(body).jsonObject
+        val xnm = o["xnm"]?.jsonPrimitive?.contentOrNull?.trim()
+        val xqm = o["xqm"]?.jsonPrimitive?.contentOrNull?.trim()
+        val key = if (xnm.isNullOrBlank() || xqm.isNullOrBlank()) null else "$xnm-$xqm"
+
+        if (key == null) {
+            // 恢复「跟随当前学期」
+            CredStore.selectedXnm = null
+            CredStore.selectedXqm = null
+        } else {
+            CredStore.selectedXnm = xnm
+            CredStore.selectedXqm = xqm
+        }
+        // 切换学期 → 旧的学期确认状态失效（每个学期要各自确认开学日期）
+        CredStore.termConfirmed = false
+        CredStore.termStart = null
+        CredStore.termKey = key
+
+        // 有该学期缓存就先顶上；没有则清空，强制下次联网拉该学期（否则会显示上个学期的旧课表）
+        val cachedForTerm = key?.let { CredStore.termCache(it) }
+        if (cachedForTerm != null) {
+            CredStore.timetableCache = cachedForTerm
+            CredStore.timetableCacheAt = System.currentTimeMillis()
+        } else {
+            CredStore.timetableCache = null
+            CredStore.timetableCacheAt = 0L
+        }
+        com.hzu.campus.ui.ReminderScheduler.refresh(ctx)
+        com.hzu.campus.ui.TodayWidget.updateAll(ctx)
+        statusJson()
     }
 
     private fun currentXnm(): String = com.hzu.campus.data.SyncPolicy.term(System.currentTimeMillis()).year
