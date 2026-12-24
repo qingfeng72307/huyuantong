@@ -335,19 +335,32 @@
       showAddCourse(w, todayWeekday(), nowPeriod() || 1);
     };
 
+    var confirmed = !!(state.status && state.status.termConfirmed);
+    if (!confirmed) {
+      // 该学期还没确认开学日期：不要显示「第 1 周」误导，改为提示去确认
+      var warn = el(
+        '<div class="hintbox" style="margin:0 0 10px">' +
+          '这个学期的开学日期还没设置。请到「我的 → 学期设置」选择本学期开学第一天，' +
+          '课表才能正确显示第几周。<button class="mini-btn" id="goConfirmTerm">去设置</button>' +
+        '</div>'
+      );
+      p.appendChild(warn);
+      warn.querySelector('#goConfirmTerm').onclick = function () { drawTermSettings(); };
+    }
+
     // 周切换
     var bar = el(
       '<div class="wkbar">' +
         '<button id="prevW">‹</button>' +
-        '<div class="t">第 ' + w + ' 周 · 共 ' + MW + ' 周</div>' +
+        '<div class="t">' + (confirmed ? ('第 ' + w + ' 周 · 共 ' + MW + ' 周') : '学期待确认') + '</div>' +
         '<button id="nextW">›</button>' +
-        '<button id="curW">今天</button>' +
+        (confirmed ? '<button id="curW">今天</button>' : '') +
       '</div>'
     );
     p.appendChild(bar);
     bar.querySelector('#prevW').onclick = function () { state.week = Math.max(1, w - 1); drawSchedule(); };
     bar.querySelector('#nextW').onclick = function () { state.week = Math.min(MW, w + 1); drawSchedule(); };
-    bar.querySelector('#curW').onclick = function () { state.week = null; drawSchedule(); };
+    if (confirmed) bar.querySelector('#curW').onclick = function () { state.week = null; drawSchedule(); };
 
     // 网格：显式 12 行，表头占第 1 行
     var cols = ['一', '二', '三', '四', '五', '六', '日'];
@@ -2441,7 +2454,7 @@
         '</div>' +
         '<div class="row linkrow" id="goTermSet">' +
           '<div class="main"><div class="t1">学期设置</div>' +
-            '<div class="t2">开学时间 · 共 ' + (st.termWeeks || 19) + ' 周</div></div>' +
+            '<div class="t2">开学时间 · 共 ' + (st.termWeeks || 18) + ' 周</div></div>' +
           '<div class="chev">›</div>' +
         '</div>' +
         '<div class="row linkrow" id="goMsgSettings">' +
@@ -2788,7 +2801,7 @@
       btn.disabled = true; btn.textContent = '正在解除…';
       api('/unbind').then(function () {
         state.tt = null; state.grades = null; state.exams = null; state.status = null;
-        TERM_START = null; TERM_WEEKS = 19;
+        TERM_START = null; TERM_WEEKS = 18;
         toast('已解除绑定');
         loadStatus().then(function () { drawMe(); });
       }).catch(function (e) {
@@ -3395,25 +3408,28 @@
 
     var card = el(
       '<div class="card">' +
+        '<h2>' + (selXnm ? esc(termLabel(selXnm, selXqm)) + ' 开学日期' : '本学期开学日期') + '</h2>' +
         '<div class="field"><label>开学时间（选开学第一周的任意一天，自动对齐到那一周）</label>' +
           '<input id="inStart" type="date" value="' + esc(st.termStart || '') + '"></div>' +
         '<div class="field"><label>学期共几周</label>' +
-          '<input id="inWeeks" type="number" inputmode="numeric" min="1" max="30" value="' + (st.termWeeks || 19) + '"></div>' +
+          '<input id="inWeeks" type="number" inputmode="numeric" min="1" max="30" value="' + (st.termWeeks || 18) + '"></div>' +
         '<button class="btn" id="btnSaveSet">保存</button>' +
         '<div class="hintbox" style="margin-top:12px">' +
-          '保存后课表「第几周」立即生效。' +
-          '请按校历确认第一周；确认前暂停上课提醒，后续同步不会覆盖已确认的日期和周数。' +
+          '每个学期的开学时间各不相同，切到哪个学期就为哪个学期单独保存一次。' +
+          '保存后该学期的「第几周」立即生效；确认前暂停该学期的上课提醒。' +
         '</div>' +
-        '<p class="muted" style="margin-top:14px">学期起始：' +
-          esc(st.termStart || '未设置') + (st.termConfirmed ? '（已确认）' : '（待确认）') + ' · 共 ' + (st.termWeeks || 19) + ' 周 · 今天是第 ' +
-          currentWeek() + ' 周</p>' +
+        '<p class="muted" style="margin-top:14px">' +
+          (st.termConfirmed
+            ? '本学期起始：' + esc(st.termStart || '未设置') + '（已确认）· 共 ' + (st.termWeeks || 18) + ' 周 · 今天是第 ' + currentWeek() + ' 周'
+            : '本学期开学日期尚未确认 · 默认 ' + (st.termWeeks || 18) + ' 周（请在上方填写并保存）') +
+        '</p>' +
         (selXnm ? '<p class="muted" style="margin-top:6px">⚠️ 当前正在查看：' + esc(termLabel(selXnm, selXqm)) + '（非系统当前学期，上课提醒已暂停）</p>' : '') +
       '</div>'
     );
     p.appendChild(card);
     document.getElementById('btnSaveSet').onclick = function () {
       var s = (document.getElementById('inStart').value || '').trim();
-      var w = parseInt(document.getElementById('inWeeks').value, 10) || 19;
+      var w = parseInt(document.getElementById('inWeeks').value, 10) || 18;
       if (w < 1 || w > 30) { toast('周数要在 1 到 30 之间'); return; }
       api('/saveSettings', { termStart: s, termWeeks: w }).then(function (d) {
         state.status = d;
@@ -3435,7 +3451,7 @@
     btn.disabled = true; btn.textContent = '登录中…';
     api('/bind', { username: xh, password: pwd }).then(function (d) {
       state.status = d;
-      TERM_START = d.termStart || null; TERM_WEEKS = d.termWeeks || 19;
+      TERM_START = d.termStart || null; TERM_WEEKS = d.termWeeks || 18;
       btn.textContent = '登录成功，正在同步…';
       return api('/sync').then(function () {
         toast('绑定成功，请先确认学期设置');
@@ -3457,7 +3473,7 @@
     return api('/status').then(function (d) {
       state.status = d;
       TERM_START = d.termStart || null;
-      TERM_WEEKS = d.termWeeks || 19;
+      TERM_WEEKS = d.termWeeks || 18;
       restoreCustomWorks();   // 手动作业：localStorage 空时从原生备份恢复
       return restoreCustom();
     }).catch(function () { });

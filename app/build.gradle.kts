@@ -11,8 +11,8 @@ android {
         applicationId = "com.hzu.campus"
         minSdk = 24
         targetSdk = 34
-        versionCode = 95
-        versionName = "1.10.0"
+        versionCode = 96
+        versionName = "1.10.1"
     }
 
     signingConfigs {

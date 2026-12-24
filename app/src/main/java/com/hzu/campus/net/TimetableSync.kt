@@ -61,15 +61,13 @@ object TimetableSync {
 
     private fun save(tt: Timetable): JsonObject = synchronized(CourseState.lock) {
         // A fetched semester identifies the data, but does not reveal its first Monday.
+        // 🔴 termStart/termConfirmed/termWeeks 现在都按 semesterCode 分别存储：
+        //    换学期不会互相覆盖，也不需要在同步时清空（清空只在手动切换学期时做）。
         if (CredStore.termKey != tt.semesterCode) {
             CredStore.termKey = tt.semesterCode
-            CredStore.termStart = null
-            CredStore.termConfirmed = false
         }
-        if (!CredStore.termConfirmed) {
-            val maxWeek = (tt.slots.flatMap { it.weeks } + tt.practice.flatMap { it.weeks }).maxOrNull() ?: 0
-            if (maxWeek in 1..30) CredStore.termWeeks = maxWeek
-        }
+        // 🔴 周数默认 18 周，不再用课表最大周次覆盖（用户可在学期设置里自己改）。
+        //    课表里若出现比 18 更晚的周次，前端 maxWeek() 会自动放宽可翻阅范围，不影响显示。
 
         // 把 UI JSON 存给桌面小组件离线用
         val uiJson = buildJsonObject {

@@ -48,14 +48,19 @@ object CredStore {
         get() = prefs.getString("term_key", null)
         set(v) = prefs.edit().putString("term_key", v).apply()
 
-    /** 学期第一周的周一，由用户确认，不能从同步日期推断 */
+    /**
+     * 学期第一周的周一。🔴 每个学期各自保存一次（key = xnm-xqm）：
+     * 切到哪学期就用该学期自己保存的日期；没保存过就是「未确认」。
+     */
     var termStart: String?
-        get() = prefs.getString("term_start", null)
-        set(v) = prefs.edit().putString("term_start", v).apply()
+        get() = prefs.getString("term_start_" + effectiveTermKey(), null)
+            ?: prefs.getString("term_start", null)   // 兼容旧版本单一存储
+        set(v) = prefs.edit().putString("term_start_" + effectiveTermKey(), v).apply()
 
     var termConfirmed: Boolean
-        get() = prefs.getBoolean("term_confirmed", false)
-        set(v) = prefs.edit().putBoolean("term_confirmed", v).apply()
+        get() = prefs.getBoolean("term_confirmed_" + effectiveTermKey(), false)
+            ?: prefs.getBoolean("term_confirmed", false)
+        set(v) = prefs.edit().putBoolean("term_confirmed_" + effectiveTermKey(), v).apply()
 
     /**
      * 用户手动选择的学期（学年 xnm + 学期 xqm）。
@@ -76,14 +81,20 @@ object CredStore {
         return (selectedXnm ?: t.year) + "-" + (selectedXqm ?: t.code)
     }
 
+    /** 当前查看的是否就是系统当前学期（未手动切换到别的学期） */
+    fun isViewingCurrentTerm(): Boolean {
+        val t = com.hzu.campus.data.SyncPolicy.term(System.currentTimeMillis())
+        return selectedXnm.isNullOrBlank() || (selectedXnm == t.year && selectedXqm == t.code)
+    }
+
     /** Separate from official data; kept locally when unbinding, like the existing editor. */
     var customCourses: String?
         get() = prefs.getString("custom_courses_v2", null)
         set(v) = prefs.edit().putString("custom_courses_v2", v).apply()
 
-    /** 总周数：由课表里出现的最大周次自动推出，不写死 20 */
+    /** 学期总周数：全局一份，默认 18 周 */
     var termWeeks: Int
-        get() = prefs.getInt("term_weeks", 20)
+        get() = prefs.getInt("term_weeks", 0).let { if (it in 1..30) it else 18 }
         set(v) = prefs.edit().putInt("term_weeks", v).apply()
 
     /** 学习通 Cookie（WebView 登录后导出） */

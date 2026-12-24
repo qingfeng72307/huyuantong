@@ -1257,7 +1257,8 @@ class Bridge(private val ctx: Context, private val web: WebView) {
 
     private fun saveSettings(body: String): String = synchronized(com.hzu.campus.data.CourseState.lock) {
         val o = Json.parseToJsonElement(body).jsonObject
-        val date = o["termStart"]?.jsonPrimitive?.contentOrNull ?: ""
+        val date = o["termStart"]?.jsonPrimitive?.contentOrNull?.trim() ?: ""
+        require(date.isNotBlank()) { "请选择开学日期" }
         val weeks = o["termWeeks"]?.jsonPrimitive?.intOrNull ?: CredStore.termWeeks
         require(weeks in 1..30) { "周数要在 1 到 30 之间" }
         val monday = com.hzu.campus.data.TermCalendar.monday(date)
@@ -1273,9 +1274,19 @@ class Bridge(private val ctx: Context, private val web: WebView) {
         val now = com.hzu.campus.data.SyncPolicy.term(System.currentTimeMillis())
         val curYear = now.year.toIntOrNull() ?: 2025
         val list = ArrayList<JsonObject>()
+        val px = CredStore.raw
         for (y in (curYear - 2)..(curYear + 1)) {
-            list.add(buildJsonObject { put("xnm", y.toString()); put("xqm", "3"); put("label", "$y-${y + 1} 学年 · 第一学期") })
-            list.add(buildJsonObject { put("xnm", y.toString()); put("xqm", "12"); put("label", "$y-${y + 1} 学年 · 第二学期") })
+            for (code in listOf("3", "12")) {
+                val k = "$y-$code"
+                val start = px.getString("term_start_$k", null) ?: ""
+                val confirmed = px.getBoolean("term_confirmed_$k", false)
+                val wk = px.getInt("term_weeks_$k", 0).let { if (it > 0) it else 18 }
+                list.add(buildJsonObject {
+                    put("xnm", y.toString()); put("xqm", code)
+                    put("label", "$y-${y + 1} 学年 · " + if (code == "3") "第一学期" else "第二学期")
+                    put("termStart", start); put("termConfirmed", confirmed); put("termWeeks", wk)
+                })
+            }
         }
         return buildJsonObject {
             put("items", JsonArray(list))
@@ -1304,9 +1315,8 @@ class Bridge(private val ctx: Context, private val web: WebView) {
             CredStore.selectedXnm = xnm
             CredStore.selectedXqm = xqm
         }
-        // 切换学期 → 旧的学期确认状态失效（每个学期要各自确认开学日期）
-        CredStore.termConfirmed = false
-        CredStore.termStart = null
+        // 🔴 开学日期/确认状态/周数都按学期分别存储，切换时不需要清空：
+        //    下个学期第一次进来是「未确认」，用户确认后各记各的。
         CredStore.termKey = key
 
         // 有该学期缓存就先顶上；没有则清空，强制下次联网拉该学期（否则会显示上个学期的旧课表）
